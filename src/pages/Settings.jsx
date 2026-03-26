@@ -1,0 +1,262 @@
+import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useReviews } from '../context/ReviewContext';
+import { saveApiKey, getStoredApiKey, testApiKey } from '../services/geminiService';
+import { Modal } from '../components/UI/Modal';
+import toast from 'react-hot-toast';
+
+const INDUSTRIES = ['Restaurant & Café', 'Hotel & Hospitality', 'Retail', 'E-commerce', 'Health & Beauty', 'Fitness & Gym', 'Healthcare & Clinic', 'Services', 'Other'];
+const TABS = ['Profile', 'API Key', 'Subscription', 'Danger Zone'];
+
+export default function Settings() {
+  const { user, updateUser } = useAuth();
+  const { reviews, responses, analyses, deleteAllData } = useReviews();
+  const [tab, setTab] = useState('Profile');
+  const [profile, setProfile] = useState({
+    businessName: user?.businessName || '',
+    industry: user?.industry || 'Other',
+    location: user?.location || '',
+  });
+  const [apiKey, setApiKey] = useState(getStoredApiKey());
+  const [showKey, setShowKey] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [deleteModal, setDeleteModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const saveProfile = () => {
+    setSaving(true);
+    setTimeout(() => {
+      updateUser(profile);
+      toast.success('Profile saved!');
+      setSaving(false);
+    }, 400);
+  };
+
+  const handleSaveKey = () => {
+    saveApiKey(apiKey);
+    toast.success('API key saved!');
+  };
+
+  const handleTestKey = async () => {
+    if (!apiKey) { toast.error('Enter an API key first.'); return; }
+    saveApiKey(apiKey);
+    setTesting(true);
+    try {
+      await testApiKey();
+      toast.success('✅ API key is working!');
+    } catch (e) {
+      toast.error(`❌ Invalid key: ${e.message}`);
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const handleDeleteAll = () => {
+    deleteAllData();
+    setDeleteModal(false);
+    toast.success('All data deleted.');
+  };
+
+  const FREE_LIMIT = 50;
+  const usagePercent = Math.min(100, Math.round((reviews.length / FREE_LIMIT) * 100));
+  const isPro = user?.subscriptionTier === 'pro';
+
+  return (
+    <div className="page-content" style={{ maxWidth: '760px' }}>
+      <div className="page-header">
+        <h1>Settings</h1>
+        <p>Manage your business profile, API key, and subscription.</p>
+      </div>
+
+      {/* Tabs */}
+      <div className="pill-group" style={{ marginBottom: '28px' }}>
+        {TABS.map(t => (
+          <button key={t} className={`pill ${tab === t ? 'active' : ''}`}
+            onClick={() => setTab(t)}
+            style={{ color: t === 'Danger Zone' && tab !== t ? 'var(--danger)' : '' }}>
+            {t}
+          </button>
+        ))}
+      </div>
+
+      {/* Profile */}
+      {tab === 'Profile' && (
+        <div className="card" style={{ padding: '28px' }}>
+          <h3 style={{ marginBottom: '20px' }}>Business Profile</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="form-group">
+              <label className="form-label">Business name</label>
+              <input id="profile-business-name" type="text" className="form-input"
+                value={profile.businessName}
+                onChange={e => setProfile({ ...profile, businessName: e.target.value })}/>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Industry</label>
+              <select className="form-select" value={profile.industry}
+                onChange={e => setProfile({ ...profile, industry: e.target.value })}>
+                {INDUSTRIES.map(i => <option key={i}>{i}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">City / Location</label>
+              <input id="profile-location" type="text" className="form-input" placeholder="New York, London…"
+                value={profile.location}
+                onChange={e => setProfile({ ...profile, location: e.target.value })}/>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Email</label>
+              <input type="email" className="form-input" value={user?.email || ''} disabled
+                style={{ opacity: 0.6 }}/>
+            </div>
+            <button className="btn btn-primary" onClick={saveProfile} disabled={saving}>
+              {saving ? 'Saving…' : 'Save Profile'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* API Key */}
+      {tab === 'API Key' && (
+        <div className="card" style={{ padding: '28px' }}>
+          <h3 style={{ marginBottom: '8px' }}>Gemini API Key</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
+            ReviewIQ uses the Google Gemini API for all AI analysis. Your key is stored locally in your browser and never sent to our servers.
+          </p>
+
+          <div className="alert alert-info" style={{ marginBottom: '20px' }}>
+            ℹ️ Get a free API key at{' '}
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer"
+              style={{ color: 'var(--info)', fontWeight: 600 }}>
+              aistudio.google.com →
+            </a>
+          </div>
+
+          <div className="form-group" style={{ marginBottom: '14px' }}>
+            <label className="form-label">API Key</label>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input
+                id="gemini-api-key"
+                type={showKey ? 'text' : 'password'}
+                className="form-input"
+                placeholder="AIza…"
+                value={apiKey}
+                onChange={e => setApiKey(e.target.value)}
+              />
+              <button className="btn btn-secondary btn-sm" onClick={() => setShowKey(!showKey)}
+                style={{ whiteSpace: 'nowrap' }}>
+                {showKey ? 'Hide' : 'Show'}
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button id="save-api-key-btn" className="btn btn-primary" onClick={handleSaveKey}>Save Key</button>
+            <button className="btn btn-secondary" onClick={handleTestKey} disabled={testing}>
+              {testing ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Testing…</> : '🔌 Test Connection'}
+            </button>
+          </div>
+
+          {apiKey && (
+            <div className="alert alert-success" style={{ marginTop: '16px' }}>
+              ✅ API key is configured. Analysis features are enabled.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Subscription */}
+      {tab === 'Subscription' && (
+        <div className="card" style={{ padding: '28px' }}>
+          <h3 style={{ marginBottom: '20px' }}>Subscription</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
+            <span style={{
+              padding: '6px 16px', borderRadius: '99px', fontWeight: 700, fontSize: '0.9rem',
+              background: isPro ? 'var(--gradient-accent)' : 'var(--bg-elevated)',
+              color: isPro ? 'white' : 'var(--text-secondary)',
+              border: isPro ? 'none' : '1px solid var(--border)',
+            }}>{isPro ? '✨ Pro' : '🆓 Free'}</span>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+              {isPro ? '$19/month · Unlimited everything' : '$0/month · 50 reviews/month'}
+            </span>
+          </div>
+
+          {!isPro && (
+            <>
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                  <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Reviews used this month</span>
+                  <span style={{ fontSize: '0.875rem', fontWeight: 600, color: usagePercent >= 80 ? 'var(--danger)' : 'var(--text-primary)' }}>
+                    {reviews.length} / {FREE_LIMIT}
+                  </span>
+                </div>
+                <div style={{ height: '8px', background: 'var(--bg-elevated)', borderRadius: '99px', overflow: 'hidden' }}>
+                  <div style={{
+                    height: '100%', borderRadius: '99px',
+                    width: `${usagePercent}%`,
+                    background: usagePercent >= 80 ? 'var(--danger)' : 'var(--gradient-accent)',
+                    transition: 'width 0.5s ease',
+                  }}/>
+                </div>
+              </div>
+
+              <div style={{ padding: '20px', background: 'rgba(99,102,241,0.08)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-accent)', marginBottom: '16px' }}>
+                <h3 style={{ marginBottom: '8px', fontSize: '1.1rem' }}>✨ Upgrade to Pro — $19/month</h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '16px' }}>
+                  {['Unlimited reviews/month', 'Unlimited AI responses', 'Full trend analysis', 'PDF reports & email digests', 'Priority support'].map(f => (
+                    <div key={f} style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'flex', gap: '6px' }}>
+                      <span style={{ color: 'var(--success)' }}>✓</span> {f}
+                    </div>
+                  ))}
+                </div>
+                <button className="btn btn-primary" style={{ width: '100%' }}
+                  onClick={() => { toast('Stripe payments coming in Phase 2! 🎉', { icon: 'ℹ️' }); updateUser({ subscriptionTier: 'pro' }); }}>
+                  Upgrade to Pro (demo)
+                </button>
+              </div>
+            </>
+          )}
+
+          {isPro && (
+            <div className="alert alert-success">
+              ✅ You're on Pro! All features unlocked.
+              <br/><small>AI responses used: {savedResponses?.length || responses.length} · Reviews this month: {reviews.length}</small>
+            </div>
+          )}
+
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '12px' }}>
+            Usage stats: {reviews.length} reviews · {analyses.length} analyses · {responses.length} AI responses
+          </div>
+        </div>
+      )}
+
+      {/* Danger Zone */}
+      {tab === 'Danger Zone' && (
+        <div className="card" style={{ padding: '28px', border: '1px solid rgba(244,63,94,0.3)' }}>
+          <h3 style={{ marginBottom: '8px', color: 'var(--danger)' }}>⚠️ Danger Zone</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
+            These actions are permanent and cannot be undone.
+          </p>
+          <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(244,63,94,0.2)', background: 'var(--danger-bg)' }}>
+            <h4 style={{ marginBottom: '6px', fontSize: '0.95rem' }}>Delete all data</h4>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
+              This will permanently delete all your reviews, analyses, responses, and reports. Your account will remain.
+            </p>
+            <button className="btn btn-danger" onClick={() => setDeleteModal(true)}>
+              Delete All Data
+            </button>
+          </div>
+        </div>
+      )}
+
+      <Modal open={deleteModal} onClose={() => setDeleteModal(false)} title="Confirm deletion" width={400}>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '20px' }}>
+          Are you sure? This will permanently delete <strong>{reviews.length} reviews</strong>, {analyses.length} analyses, and {responses.length} AI responses. This cannot be undone.
+        </p>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button className="btn btn-danger" style={{ flex: 1 }} onClick={handleDeleteAll}>Yes, delete everything</button>
+          <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setDeleteModal(false)}>Cancel</button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
