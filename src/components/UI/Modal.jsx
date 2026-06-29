@@ -15,8 +15,7 @@ export const Modal = ({ open, onClose, title, children, width = 480 }) => {
       onClick={onClose}
       style={{
         position: 'fixed', inset: 0, zIndex: 1000,
-        background: 'rgba(0
-,0,0,0.6)',
+        background: 'rgba(0,0,0,0.6)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: '20px',
         backdropFilter: 'blur(4px)',
