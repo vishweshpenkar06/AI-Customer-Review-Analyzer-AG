@@ -16,7 +16,7 @@ export default function Signup() {
     setTimeout(() => {
       signup(form);
       setLoading(false);
-      toast.success(`Account created! Let's set up your profile.`);
+      toast.success("Account created! Let\u2019s set up your profile.");
       navigate('/onboarding');
     }, 700);
   };

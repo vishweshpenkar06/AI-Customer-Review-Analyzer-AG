@@ -1,193 +1,291 @@
-// ReviewIQ — Gemini AI Service
-// All AI calls centralized here. Requires Gemini API key in localStorage.
+// V4 Enterprise AI Service (Multi-Agent Architecture with Resilience)
 
-const GEMINI_API_KEY_KEY = 'reviewiq_gemini_key';
-const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
+// --- API Key Management ---
+export const getStoredApiKey = () => localStorage.getItem('gemini_api_key') || '';
+export const saveApiKey = (key) => localStorage.setItem('gemini_api_key', key);
+export const hasApiKey = () => !!getStoredApiKey();
 
-const getApiKey = () => localStorage.getItem(GEMINI_API_KEY_KEY);
+// --- Token Usage Tracking ---
+const USAGE_KEY = 'reviewiq_token_usage';
+const getUsage = () => {
+  try { return JSON.parse(localStorage.getItem(USAGE_KEY)) || { totalTokens: 0, calls: 0, lastCall: null }; }
+  catch { return { totalTokens: 0, calls: 0, lastCall: null }; }
+};
+const trackUsage = (tokens = 0) => {
+  const usage = getUsage();
+  usage.totalTokens += tokens;
+  usage.calls++;
+  usage.lastCall = Date.now();
+  localStorage.setItem(USAGE_KEY, JSON.stringify(usage));
+};
+export const getTokenUsage = () => getUsage();
 
-const callGemini = async (prompt, retries = 2) => {
-  const apiKey = getApiKey();
+// --- Response Cache ---
+const CACHE_KEY = 'reviewiq_response_cache';
+const getCache = () => {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; }
+  catch { return {}; }
+};
+const setCache = (key, value) => {
+  const cache = getCache();
+  // Keep max 100 entries, evict oldest
+  const keys = Object.keys(cache);
+  if (keys.length > 100) {
+    const oldest = keys.sort((a, b) => (cache[a].ts || 0) - (cache[b].ts || 0))[0];
+    delete cache[oldest];
+  }
+  cache[key] = { value, ts: Date.now() };
+  localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+};
+const getCacheKey = (prompt, system) => {
+  const str = (prompt + (system || '')).substring(0, 500);
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const chr = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + chr;
+    hash |= 0;
+  }
+  return `cache_${Math.abs(hash).toString(36)}`;
+};
+
+// --- JSON Extraction ---
+const cleanJSON = (text) => {
+  const t = text.trim();
+  const start = t.indexOf('{');
+  const end = t.lastIndexOf('}');
+  if (start === -1 || end === -1) throw new Error('No JSON object found in response');
+  return JSON.parse(t.substring(start, end + 1));
+};
+
+// --- Core Gemini Call with Retry ---
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+const callGemini = async (prompt, systemInstruction = null, { retries = 3, useCache = false } = {}) => {
+  const apiKey = getStoredApiKey();
   if (!apiKey) throw new Error('NO_API_KEY');
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
+  // Check cache for non-mutating queries
+  if (useCache) {
+    const cacheKey = getCacheKey(prompt, systemInstruction);
+    const cached = getCache()[cacheKey];
+    if (cached && (Date.now() - cached.ts) < 3600000) { // 1 hour TTL
+      return cached.value;
+    }
+  }
+
+  const payload = {
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.2 },
+  };
+
+  if (systemInstruction) {
+    payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+  }
+
+  let lastError;
+  for (let attempt = 0; attempt < retries; attempt++) {
     try {
-      const res = await fetch(`${GEMINI_ENDPOINT}?key=${apiKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.3,
-            maxOutputTokens: 2048,
-          },
-        }),
-      });
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (res.status === 429) {
+        // Rate limited - back off
+        const waitTime = Math.pow(2, attempt) * 2000;
+        await sleep(waitTime);
+        continue;
+      }
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        if (res.status === 429 && attempt < retries) {
-          await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
-          continue;
-        }
-        throw new Error(err?.error?.message || `API Error: ${res.status}`);
+        throw new Error(err.error?.message || `Gemini API error: ${res.status}`);
       }
 
       const data = await res.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+
+      // Track token usage if available
+      const usageMetadata = data.usageMetadata;
+      if (usageMetadata) {
+        trackUsage(usageMetadata.totalTokenCount || 0);
+      } else {
+        trackUsage(Math.ceil(text.length / 4)); // rough estimate
+      }
+
+      // Cache the result
+      if (useCache) {
+        setCache(getCacheKey(prompt, systemInstruction), text);
+      }
+
       return text;
-    } catch (e) {
-      if (attempt === retries) throw e;
-      await new Promise(r => setTimeout(r, 1000));
+    } catch (err) {
+      lastError = err;
+      if (err.message === 'NO_API_KEY') throw err;
+      if (attempt < retries - 1) {
+        await sleep(Math.pow(2, attempt) * 1000);
+      }
     }
   }
+
+  throw lastError || new Error('Gemini API failed after retries');
 };
 
-const parseJSON = (text) => {
-  // Strip markdown code fences if present
-  const cleaned = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
-  try { return JSON.parse(cleaned); } catch {
-    // Try to extract first JSON object/array
-    const match = cleaned.match(/[\[{][\s\S]*[\]}]/);
-    if (match) return JSON.parse(match[0]);
-    throw new Error('Failed to parse AI response as JSON');
-  }
-};
-
-/** Analyze a single review */
-export const analyzeReview = async (reviewText, industry = 'General') => {
-  const prompt = `You are an expert customer review analyst for a ${industry} business.
-
-Analyze this customer review and return ONLY a valid JSON object (no markdown, no explanation):
-
-Review: "${reviewText.substring(0, 1000)}"
-
-Return this exact JSON structure:
-{
-  "sentimentLabel": "positive" | "neutral" | "negative",
-  "sentimentScore": <number 0-100, where 0=very negative, 50=neutral, 100=very positive>,
-  "themes": [<array of 2-5 specific topic strings like "food quality", "staff friendliness", "wait time", "cleanliness", "value for money">],
-  "emotions": [<array of 1-3 emotion strings like "satisfied", "frustrated", "delighted", "disappointed", "impressed", "confused">],
-  "keyPhrases": [<array of 2-4 exact memorable phrases or quotes from the review>]
-}`;
-
-  const text = await callGemini(prompt);
-  return parseJSON(text);
-};
-
-/** Batch analyze multiple reviews efficiently */
-export const analyzeReviewBatch = async (reviews, industry = 'General', onProgress) => {
+// -------------------------------------------------------------
+// AGENT 1: The Analyst (Batch Ingestion & Tagging)
+// -------------------------------------------------------------
+export async function analyzeReviewBatch(reviews, industry, onProgress) {
   const results = [];
+  const BATCH_SIZE = 5;
 
-  // Process in groups of 5 to avoid hitting limits
-  const batchSize = 5;
-  for (let i = 0; i < reviews.length; i += batchSize) {
-    const batch = reviews.slice(i, i + batchSize);
+  for (let i = 0; i < reviews.length; i += BATCH_SIZE) {
+    const chunk = reviews.slice(i, i + BATCH_SIZE);
 
-    const prompt = `You are a customer review analyst for a ${industry} business.
+    const prompt = `
+    Analyze these ${chunk.length} customer reviews for a ${industry} business.
+    Return STRICTLY a JSON object with a key "analyses" containing an array of objects precisely matching the input order.
+    For each review, provide:
+    - sentimentScore: number 0-100 (0=furious, 100=thrilled)
+    - sentimentLabel: "positive", "neutral", or "negative"
+    - themes: array of 1-3 specific topics (e.g., ["Wait Time", "Food Quality"])
+    - emotions: array of 1-3 emotions (e.g., ["Frustrated", "Disappointed"])
 
-Analyze these ${batch.length} customer reviews and return ONLY a valid JSON array (no markdown):
-
-${batch.map((r, idx) => `Review ${idx + 1}: "${(r.rawText || '').substring(0, 500)}"`).join('\n\n')}
-
-Return a JSON array with exactly ${batch.length} objects, one per review in order:
-[
-  {
-    "sentimentLabel": "positive" | "neutral" | "negative",
-    "sentimentScore": <0-100>,
-    "themes": [<2-5 topic strings>],
-    "emotions": [<1-3 emotion strings>],
-    "keyPhrases": [<2-4 exact phrases from review>]
-  }
-]`;
+    Reviews to analyze:
+    ${chunk.map((r, idx) => `[REVIEW ${idx}]: ${r.rawText}`).join('\n\n')}
+    `;
 
     try {
-      const text = await callGemini(prompt);
-      const parsed = parseJSON(text);
-      const arr = Array.isArray(parsed) ? parsed : [parsed];
-      results.push(...arr.slice(0, batch.length));
-    } catch {
-      // Fallback: add placeholder analyses for failed batch
-      batch.forEach(() => results.push({
-        sentimentLabel: 'neutral', sentimentScore: 50,
-        themes: [], emotions: [], keyPhrases: [],
-      }));
+      const rawRes = await callGemini(prompt, "You are an expert, objective data analyst AI. Return perfectly formatted JSON only.");
+      const parsed = cleanJSON(rawRes);
+      if (parsed.analyses && Array.isArray(parsed.analyses)) {
+        results.push(...parsed.analyses);
+      } else {
+        throw new Error("Invalid schema");
+      }
+    } catch (e) {
+      console.warn(`Chunk ${i} failed, falling back to neutral.`, e);
+      chunk.forEach(() => results.push({ sentimentScore: 50, sentimentLabel: 'neutral', themes: [], emotions: [] }));
     }
 
-    if (onProgress) onProgress(Math.min(i + batchSize, reviews.length), reviews.length);
-    if (i + batchSize < reviews.length) await new Promise(r => setTimeout(r, 500));
+    if (onProgress) onProgress(Math.min(i + BATCH_SIZE, reviews.length), reviews.length);
+    if (i + BATCH_SIZE < reviews.length) await sleep(1000);
   }
-
   return results;
-};
+}
 
-/** Generate AI response for a review */
-export const generateResponse = async (reviewText, tone = 'Professional', businessName = 'our business', industry = 'General') => {
-  const toneInstructions = {
-    Professional: 'formal, composed, solution-focused',
-    Friendly: 'warm, conversational, genuine, personable',
-    Apologetic: 'empathetic, sincere apology-focused, solution-oriented',
-    Grateful: 'thankful, appreciative, enthusiastic, positive',
-  };
+// -------------------------------------------------------------
+// AGENT 2: The Executive Recon (Daily Briefings)
+// -------------------------------------------------------------
+export async function generateExecutiveBriefing(stats, reviewsData) {
+  if (!hasApiKey()) return "Please enter your API Key in Settings to enable the Executive Recon Agent.";
 
-  const prompt = `You are the owner/manager of ${businessName}, a ${industry} business.
+  const context = `
+  Stats: ${stats.total} total reviews. Avg Score: ${stats.avgScore}/100. ${stats.negative} negative reviews.
+  Top Themes: ${stats.topThemes.map(t => t.name).join(', ')}.
+  Sample recent reviews: ${reviewsData.slice(0, 5).map(r => `"${r.rawText}"`).join(' | ')}
+  `;
 
-Write a response to this customer review. Tone: ${tone} (${toneInstructions[tone] || 'professional'}).
+  const prompt = `
+  Analyze this review context and generate a 2-3 sentence "Daily Executive Briefing".
+  Address the user directly. Be concise, punchy, and highly actionable.
+  Format: Start with "Good morning/afternoon/evening," (pick one). State the overall health. Highlight one specific warning or praise based on the themes or samples. Suggest one immediate action. Do not use markdown bolding.
 
-Review: "${reviewText.substring(0, 800)}"
+  Data: ${context}
+  `;
 
-Rules:
-- Keep it 2-4 sentences (50-100 words max)
-- Be specific to the review content
-- End with an invitation to return or contact
-- Do NOT use generic template phrases like "We appreciate your feedback"
-- Sound like a real human business owner, not a bot
+  try {
+    const text = await callGemini(prompt, "You are a highly paid, brilliant C-suite Chief of Staff. You deliver precise intelligence briefings.");
+    return text.trim();
+  } catch (e) {
+    return "Executive Briefing unavailable. System analyzing data...";
+  }
+}
 
-Return ONLY the response text, no JSON, no quotes, no explanation.`;
+// -------------------------------------------------------------
+// AGENT 3: The Drafter (Auto-Responder Queue)
+// -------------------------------------------------------------
+export async function generateResponseDraft(reviewText, tone = 'Professional', businessName, industry) {
+  const prompt = `
+  Write a ${tone} response to this customer review for ${businessName} (a ${industry} business).
+  Keep it under 3 sentences. If the review is bad, apologize and offer to make it right. If good, express deep gratitude. Do not include placeholders like "[Your Name]".
 
-  const text = await callGemini(prompt);
-  return text.trim().replace(/^["']|["']$/g, '');
-};
+  Review: "${reviewText}"
+  `;
+  try {
+    const text = await callGemini(prompt, "You are an expert customer success communication agent.");
+    return text.trim();
+  } catch (err) {
+    throw new Error("Drafting failed.");
+  }
+}
 
-/** Generate batch insights report */
-export const generateBatchReport = async (analyses, reviews, industry = 'General') => {
-  const pos = analyses.filter(a => a.sentimentLabel === 'positive').length;
-  const neg = analyses.filter(a => a.sentimentLabel === 'negative').length;
-  const allThemes = analyses.flatMap(a => a.themes || []);
-  const themeFreq = allThemes.reduce((acc, t) => { acc[t] = (acc[t]||0)+1; return acc; }, {});
-  const topThemes = Object.entries(themeFreq).sort((a,b) => b[1]-a[1]).slice(0,5).map(([t]) => t);
-  const samplePositive = reviews.filter((_, i) => analyses[i]?.sentimentLabel === 'positive').slice(0,3).map(r => r.rawText?.substring(0,200));
-  const sampleNegative = reviews.filter((_, i) => analyses[i]?.sentimentLabel === 'negative').slice(0,3).map(r => r.rawText?.substring(0,200));
+// -------------------------------------------------------------
+// AGENT 4: The Database Oracle (RAG Chat)
+// -------------------------------------------------------------
+export async function chatWithDatabase(query, reviews, chatHistory) {
+  const contextData = reviews.slice(-30).map(r => `Review: ${r.rawText}`).join('\n\n');
+  const historyStr = chatHistory.slice(-4).map(m => `${m.role.toUpperCase()}: ${m.text}`).join('\n');
 
-  const prompt = `You are a business intelligence analyst. Based on this review data for a ${industry} business, provide insights.
+  const prompt = `
+  You are the AI Oracle for the ReviewIQ platform. You are answering a business owner's question about their customer reviews.
+  Answer the user's query based ONLY on the provided context reviews. Be insightful, analytical, and professional.
 
-Data:
-- Total reviews: ${analyses.length}
-- Positive: ${pos} (${Math.round(pos/analyses.length*100)}%)
-- Negative: ${neg} (${Math.round(neg/analyses.length*100)}%)
-- Top topics mentioned: ${topThemes.join(', ')}
-- Sample positive reviews: ${samplePositive.join(' | ')}
-- Sample negative reviews: ${sampleNegative.join(' | ')}
+  Context Reviews (Max 30 recent):
+  ${contextData}
 
-Return ONLY valid JSON (no markdown):
-{
-  "strengths": [<3-5 specific strength strings based on what customers love>],
-  "weaknesses": [<3-5 specific weakness strings based on what customers complain about>],
-  "summary": "<2-3 sentence business intelligence summary paragraph>",
-  "alertMessage": "<null OR a brief alert string if negative trend is alarming, e.g. 'Warning: 40%+ negative reviews — immediate action recommended'>"
-}`;
+  Recent Chat History:
+  ${historyStr}
 
-  const text = await callGemini(prompt);
-  return parseJSON(text);
-};
+  User Query: ${query}
+  `;
 
-export const saveApiKey = (key) => localStorage.setItem(GEMINI_API_KEY_KEY, key.trim());
-export const getStoredApiKey = () => localStorage.getItem(GEMINI_API_KEY_KEY) || '';
-export const hasApiKey = () => !!getApiKey();
+  try {
+    const res = await callGemini(prompt, "You are a brilliant data analyst specializing in customer feedback.");
+    return res.trim();
+  } catch (e) {
+    throw new Error('Oracle unavailable right now: ' + e.message);
+  }
+}
 
-/** Test the API key with a simple call */
-export const testApiKey = async () => {
-  const text = await callGemini('Reply with exactly: {"status":"ok"}');
-  const parsed = parseJSON(text);
-  return parsed?.status === 'ok';
-};
+// -------------------------------------------------------------
+// AGENT 5: Custom Analysis Templates
+// -------------------------------------------------------------
+export async function analyzeWithTemplate(reviewText, template, industry) {
+  const prompt = `
+  Analyze this customer review for a ${industry} business using the following analysis template:
+
+  Template: "${template}"
+
+  Review: "${reviewText}"
+
+  Return a JSON object with:
+  - summary: a 1-2 sentence summary of findings
+  - score: number 0-100 (how well the review aligns with the template criteria)
+  - findings: array of 2-4 specific findings
+  - recommendations: array of 1-2 actionable recommendations
+  `;
+
+  try {
+    const rawRes = await callGemini(
+      prompt,
+      "You are an expert business analyst. Return perfectly formatted JSON only.",
+      { useCache: true }
+    );
+    return cleanJSON(rawRes);
+  } catch (e) {
+    throw new Error('Custom analysis failed: ' + e.message);
+  }
+}
+
+// -------------------------------------------------------------
+// General Utilities
+// -------------------------------------------------------------
+export async function testApiKey() {
+  await callGemini("Reply 'pong' if you hear me.");
+}
+
+export const generateResponse = generateResponseDraft;

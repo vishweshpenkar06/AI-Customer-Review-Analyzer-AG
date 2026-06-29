@@ -1,152 +1,188 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+// V3 Enterprise Context for ReviewIQ
+import { createContext, useContext, useState, useEffect } from 'react';
 
-const ReviewContext = createContext(null);
-
-const STORAGE_KEYS = {
-  reviews: 'reviewiq_reviews',
-  analyses: 'reviewiq_analyses',
-  responses: 'reviewiq_responses',
-  reports: 'reviewiq_reports',
-};
-
-const load = (key) => {
-  try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
-};
-
-const save = (key, data) => {
-  try { localStorage.setItem(key, JSON.stringify(data)); } catch {}
-};
+const ReviewContext = createContext();
 
 export function ReviewProvider({ children }) {
-  const [reviews, setReviews]     = useState(() => load(STORAGE_KEYS.reviews));
-  const [analyses, setAnalyses]   = useState(() => load(STORAGE_KEYS.analyses));
-  const [responses, setResponses] = useState(() => load(STORAGE_KEYS.responses));
-  const [reports, setReports]     = useState(() => load(STORAGE_KEYS.reports));
+  // Core Data
+  const [reviews, setReviews] = useState(() => JSON.parse(localStorage.getItem('v3_reviews')) || []);
+  const [analyses, setAnalyses] = useState(() => JSON.parse(localStorage.getItem('v3_analyses')) || []);
+  const [responses, setResponses] = useState(() => JSON.parse(localStorage.getItem('v3_responses')) || []);
+  
+  // V3 Features Data
+  const [chatHistory, setChatHistory] = useState(() => JSON.parse(localStorage.getItem('v3_chatHistory')) || []);
+  const [draftQueue, setDraftQueue] = useState(() => JSON.parse(localStorage.getItem('v3_draftQueue')) || []);
+
+  // System State
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzeProgress, setAnalyzeProgress] = useState({ current: 0, total: 0 });
+  const [executiveBriefing, setExecutiveBriefing] = useState(() => localStorage.getItem('v3_execBrief') || '');
+  const [isDrafting, setIsDrafting] = useState(false);
 
-  // Persist on change
-  useEffect(() => { save(STORAGE_KEYS.reviews,   reviews);   }, [reviews]);
-  useEffect(() => { save(STORAGE_KEYS.analyses,  analyses);  }, [analyses]);
-  useEffect(() => { save(STORAGE_KEYS.responses, responses); }, [responses]);
-  useEffect(() => { save(STORAGE_KEYS.reports,   reports);   }, [reports]);
+  // Persistence
+  useEffect(() => localStorage.setItem('v3_reviews', JSON.stringify(reviews)), [reviews]);
+  useEffect(() => localStorage.setItem('v3_analyses', JSON.stringify(analyses)), [analyses]);
+  useEffect(() => localStorage.setItem('v3_responses', JSON.stringify(responses)), [responses]);
+  useEffect(() => localStorage.setItem('v3_chatHistory', JSON.stringify(chatHistory)), [chatHistory]);
+  useEffect(() => localStorage.setItem('v3_draftQueue', JSON.stringify(draftQueue)), [draftQueue]);
+  useEffect(() => localStorage.setItem('v3_execBrief', executiveBriefing), [executiveBriefing]);
 
-  const addReviews = useCallback((newReviews) => {
-    const withIds = newReviews.map(r => ({
-      id: crypto.randomUUID(),
-      batchId: r.batchId || crypto.randomUUID(),
-      rawText: r.rawText || r.text || '',
-      starRating: r.starRating || r.rating || null,
-      platformLabel: r.platformLabel || r.platform || 'Other',
-      reviewDate: r.reviewDate || r.date || new Date().toISOString().split('T')[0],
-      uploadedAt: new Date().toISOString(),
+  // Core Methods
+  const addReviews = (newReviews) => {
+    const reviewsWithDates = newReviews.map(r => ({
+      ...r,
+      id: r.id || crypto.randomUUID(),
+      reviewDate: r.reviewDate || new Date().toISOString().split('T')[0],
+      createdAt: Date.now()
     }));
-    setReviews(prev => [...prev, ...withIds]);
-    return withIds;
-  }, []);
+    setReviews(prev => [...prev, ...reviewsWithDates]);
+    return reviewsWithDates;
+  };
 
-  const addAnalysis = useCallback((analysis) => {
+  const addAnalysis = (analysis) => {
     setAnalyses(prev => {
       const filtered = prev.filter(a => a.reviewId !== analysis.reviewId);
-      return [...filtered, { ...analysis, id: crypto.randomUUID(), generatedAt: new Date().toISOString() }];
+      return [...filtered, analysis];
     });
-  }, []);
+  };
 
-  const getAnalysisForReview = useCallback((reviewId) => {
-    return analyses.find(a => a.reviewId === reviewId) || null;
-  }, [analyses]);
+  const addResponse = (response) => {
+    setResponses(prev => [...prev, { ...response, id: crypto.randomUUID(), createdAt: Date.now() }]);
+  };
 
-  const addResponse = useCallback((response) => {
-    setResponses(prev => [...prev, {
-      id: crypto.randomUUID(),
-      ...response,
-      createdAt: new Date().toISOString(),
-      isEdited: false,
-    }]);
-  }, []);
+  const addToDraftQueue = (draft) => {
+    setDraftQueue(prev => [...prev, { ...draft, id: crypto.randomUUID(), generatedAt: Date.now(), status: 'pending' }]);
+  };
 
-  const getResponsesForReview = useCallback((reviewId) => {
-    return responses.filter(r => r.reviewId === reviewId);
-  }, [responses]);
+  const resolveDraft = (draftId, action) => {
+    // action: 'approve' or 'reject'
+    setDraftQueue(prev => prev.filter(d => d.id !== draftId));
+    // If approved, could automatically move to `responses`
+  };
 
-  const deleteAllData = useCallback(() => {
-    setReviews([]); setAnalyses([]); setResponses([]); setReports([]);
-    Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
-  }, []);
+  const addChatMessage = (role, text) => {
+    setChatHistory(prev => [...prev, { role, text, timestamp: Date.now() }]);
+  };
 
-  const addReport = useCallback((report) => {
-    const r = { id: crypto.randomUUID(), ...report, generatedAt: new Date().toISOString() };
-    setReports(prev => [r, ...prev]);
-    return r;
-  }, []);
+  const clearChatHistory = () => setChatHistory([]);
 
-  // Derived stats
-  const getStats = useCallback(() => {
-    if (!analyses.length) return null;
-    const pos = analyses.filter(a => a.sentimentLabel === 'positive').length;
-    const neg = analyses.filter(a => a.sentimentLabel === 'negative').length;
-    const neu = analyses.filter(a => a.sentimentLabel === 'neutral').length;
-    const avgScore = analyses.reduce((s, a) => s + (a.sentimentScore || 50), 0) / analyses.length;
-    const withRating = reviews.filter(r => r.starRating);
-    const avgRating = withRating.length
-      ? withRating.reduce((s, r) => s + Number(r.starRating), 0) / withRating.length
-      : null;
+  const deleteAllData = () => {
+    setReviews([]); setAnalyses([]); setResponses([]);
+    setChatHistory([]); setDraftQueue([]); setExecutiveBriefing('');
+    localStorage.clear();
+  };
 
-    // Theme frequency
-    const themeCount = {};
-    analyses.forEach(a => (a.themes || []).forEach(t => {
-      themeCount[t] = (themeCount[t] || 0) + 1;
-    }));
-    const topThemes = Object.entries(themeCount)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
-      .map(([name, count]) => ({ name, count }));
+  // Complex Derived Selectors (V3 Analytics)
+  const getStats = () => {
+    if (!reviews.length) return null;
+    const scoredIds = analyses.map(a => a.reviewId);
+    const validReviews = reviews.filter(r => scoredIds.includes(r.id));
+    if (!validReviews.length) return null;
 
-    return { total: reviews.length, positive: pos, negative: neg, neutral: neu,
-             avgScore: Math.round(avgScore), avgRating, topThemes,
-             responseRate: responses.length && reviews.length
-               ? Math.round((responses.length / reviews.length) * 100) : 0 };
-  }, [analyses, reviews, responses]);
+    let totalScore = 0;
+    let pos = 0, neu = 0, neg = 0;
+    const themeCounts = {};
+    const riskProfiles = [];
 
-  // Trend data (last 30 days)
-  const getTrendData = useCallback(() => {
-    const days = 30;
-    const now = new Date();
-    return Array.from({ length: days }, (_, i) => {
-      const d = new Date(now);
-      d.setDate(d.getDate() - (days - 1 - i));
-      const dateStr = d.toISOString().split('T')[0];
-      const dayReviews = reviews.filter(r => r.reviewDate === dateStr || r.uploadedAt?.startsWith(dateStr));
-      const dayAnalyses = dayReviews.map(r => analyses.find(a => a.reviewId === r.id)).filter(Boolean);
-      const avgScore = dayAnalyses.length
-        ? dayAnalyses.reduce((s, a) => s + (a.sentimentScore || 50), 0) / dayAnalyses.length
-        : null;
+    // Map through analyses
+    analyses.forEach(a => {
+      totalScore += (a.sentimentScore || 50);
+      if (a.sentimentLabel === 'positive') pos++;
+      else if (a.sentimentLabel === 'negative') {
+        neg++;
+        // Identify high risk (low score + strong negative emotions)
+        if (a.sentimentScore < 30) riskProfiles.push(a.reviewId);
+      }
+      else neu++;
+
+      (a.themes || []).forEach(t => {
+        themeCounts[t] = (themeCounts[t] || 0) + 1;
+      });
+    });
+
+    const topThemes = Object.entries(themeCounts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10); // get top 10
+
+    const ratingsStr = validReviews.filter(r => r.starRating).map(r => r.starRating);
+    const avgRating = ratingsStr.length ? ratingsStr.reduce((a,b)=>a+b,0)/ratingsStr.length : null;
+
+    return {
+      total: analyses.length,
+      avgScore: Math.round(totalScore / analyses.length),
+      avgRating,
+      positive: pos, neutral: neu, negative: neg,
+      topThemes,
+      highRiskCount: riskProfiles.length,
+      highRiskReviewIds: riskProfiles,
+    };
+  };
+
+  const getHeatmapData = () => {
+    // Groups sentiment by Day of Week for charting
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const map = { Sun: [], Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [] };
+    
+    analyses.forEach(a => {
+      const review = reviews.find(r => r.id === a.reviewId);
+      if (review && review.reviewDate) {
+        const d = new Date(review.reviewDate).getDay();
+        map[days[d]].push(a.sentimentScore);
+      }
+    });
+
+    return days.map(day => {
+      const scores = map[day];
       return {
-        date: d.toLocaleDateString('en', { month: 'short', day: 'numeric' }),
-        score: avgScore ? Math.round(avgScore) : null,
-        positive: dayAnalyses.filter(a => a.sentimentLabel === 'positive').length,
-        negative: dayAnalyses.filter(a => a.sentimentLabel === 'negative').length,
-        neutral:  dayAnalyses.filter(a => a.sentimentLabel === 'neutral').length,
-        total: dayReviews.length,
+        day,
+        avgScore: scores.length ? Math.round(scores.reduce((sum, s)=>sum+s,0)/scores.length) : null,
+        volume: scores.length
       };
     });
-  }, [reviews, analyses]);
+  };
+
+  const getTrendData = () => {
+    // Groups sentiment by date for time-series charting
+    const dateMap = {};
+
+    analyses.forEach(a => {
+      const review = reviews.find(r => r.id === a.reviewId);
+      if (review && review.reviewDate) {
+        const dateKey = review.reviewDate;
+        if (!dateMap[dateKey]) {
+          dateMap[dateKey] = { date: dateKey, scores: [], positive: 0, neutral: 0, negative: 0, total: 0 };
+        }
+        dateMap[dateKey].scores.push(a.sentimentScore || 50);
+        dateMap[dateKey].total++;
+        if (a.sentimentLabel === 'positive') dateMap[dateKey].positive++;
+        else if (a.sentimentLabel === 'negative') dateMap[dateKey].negative++;
+        else dateMap[dateKey].neutral++;
+      }
+    });
+
+    return Object.values(dateMap)
+      .map(d => ({
+        ...d,
+        score: d.scores.length ? Math.round(d.scores.reduce((s, v) => s + v, 0) / d.scores.length) : 0,
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  };
 
   return (
     <ReviewContext.Provider value={{
-      reviews, analyses, responses, reports,
-      isAnalyzing, setIsAnalyzing, analyzeProgress, setAnalyzeProgress,
-      addReviews, addAnalysis, getAnalysisForReview,
-      addResponse, getResponsesForReview,
-      deleteAllData, addReport, getStats, getTrendData,
+      reviews, analyses, responses,
+      chatHistory, draftQueue, executiveBriefing,
+      isAnalyzing, isDrafting, analyzeProgress,
+      addReviews, addAnalysis, addResponse,
+      addToDraftQueue, resolveDraft,
+      addChatMessage, clearChatHistory,
+      setExecutiveBriefing, setIsAnalyzing, setIsDrafting, setAnalyzeProgress,
+      getStats, getHeatmapData, getTrendData, deleteAllData
     }}>
       {children}
     </ReviewContext.Provider>
   );
 }
 
-export const useReviews = () => {
-  const ctx = useContext(ReviewContext);
-  if (!ctx) throw new Error('useReviews must be used inside ReviewProvider');
-  return ctx;
-};
+export const useReviews = () => useContext(ReviewContext);

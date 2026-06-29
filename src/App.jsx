@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -6,27 +7,49 @@ import { ReviewProvider } from './context/ReviewContext';
 import Sidebar from './components/Layout/Sidebar';
 import Header  from './components/Layout/Header';
 
-import Landing           from './pages/Landing';
-import Login             from './pages/Login';
-import Signup            from './pages/Signup';
-import Onboarding        from './pages/Onboarding';
-import Dashboard         from './pages/Dashboard';
-import UploadReviews     from './pages/UploadReviews';
-import ReviewExplorer    from './pages/ReviewExplorer';
-import Trends            from './pages/Trends';
-import ResponseGenerator from './pages/ResponseGenerator';
-import Reports           from './pages/Reports';
-import Settings          from './pages/Settings';
+// Lazy-loaded pages for code splitting
+const Landing           = lazy(() => import('./pages/Landing'));
+const Login             = lazy(() => import('./pages/Login'));
+const Signup            = lazy(() => import('./pages/Signup'));
+const Onboarding        = lazy(() => import('./pages/Onboarding'));
+const Dashboard         = lazy(() => import('./pages/Dashboard'));
+const UploadReviews     = lazy(() => import('./pages/UploadReviews'));
+const ReviewExplorer    = lazy(() => import('./pages/ReviewExplorer'));
+const Trends            = lazy(() => import('./pages/Trends'));
+const AutoResponder     = lazy(() => import('./pages/AutoResponder'));
+const ReviewChat        = lazy(() => import('./pages/ReviewChat'));
+const Reports           = lazy(() => import('./pages/Reports'));
+const Settings          = lazy(() => import('./pages/Settings'));
+const ResponseGenerator = lazy(() => import('./pages/ResponseGenerator'));
+const CustomAnalysis    = lazy(() => import('./pages/CustomAnalysis'));
+
+// Page-level loading fallback
+function PageLoader() {
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      height: '60vh', width: '100%',
+    }}>
+      <div style={{ textAlign: 'center' }}>
+        <div className="spinner" style={{ margin: '0 auto 16px' }} />
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Loading...</p>
+      </div>
+    </div>
+  );
+}
 
 // Authenticated app shell with sidebar + header
 function AppShell({ children }) {
   return (
     <div className="app-layout">
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       <Sidebar/>
       <div className="main-content">
         <Header/>
-        <main style={{ padding: '0' }}>
-          {children}
+        <main id="main-content" role="main" style={{ padding: '0' }}>
+          <Suspense fallback={<PageLoader />}>
+            {children}
+          </Suspense>
         </main>
       </div>
     </div>
@@ -47,25 +70,30 @@ function PublicOnlyRoute({ children }) {
 
 function AppRoutes() {
   return (
-    <Routes>
-      {/* Public */}
-      <Route path="/" element={<Landing/>}/>
-      <Route path="/login"  element={<PublicOnlyRoute><Login/></PublicOnlyRoute>}/>
-      <Route path="/signup" element={<PublicOnlyRoute><Signup/></PublicOnlyRoute>}/>
-      <Route path="/onboarding" element={<PrivateRoute><Onboarding/></PrivateRoute>}/>
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        {/* Public */}
+        <Route path="/" element={<Landing/>}/>
+        <Route path="/login"  element={<PublicOnlyRoute><Login/></PublicOnlyRoute>}/>
+        <Route path="/signup" element={<PublicOnlyRoute><Signup/></PublicOnlyRoute>}/>
+        <Route path="/onboarding" element={<PrivateRoute><Onboarding/></PrivateRoute>}/>
 
-      {/* Protected App */}
-      <Route path="/dashboard" element={<PrivateRoute><AppShell><Dashboard/></AppShell></PrivateRoute>}/>
-      <Route path="/upload"    element={<PrivateRoute><AppShell><UploadReviews/></AppShell></PrivateRoute>}/>
-      <Route path="/reviews"   element={<PrivateRoute><AppShell><ReviewExplorer/></AppShell></PrivateRoute>}/>
-      <Route path="/trends"    element={<PrivateRoute><AppShell><Trends/></AppShell></PrivateRoute>}/>
-      <Route path="/responses" element={<PrivateRoute><AppShell><ResponseGenerator/></AppShell></PrivateRoute>}/>
+        {/* Protected App */}
+        <Route path="/dashboard" element={<PrivateRoute><AppShell><Dashboard/></AppShell></PrivateRoute>}/>
+        <Route path="/upload"    element={<PrivateRoute><AppShell><UploadReviews/></AppShell></PrivateRoute>}/>
+        <Route path="/explore"   element={<PrivateRoute><AppShell><ReviewExplorer/></AppShell></PrivateRoute>}/>
+        <Route path="/trends"    element={<PrivateRoute><AppShell><Trends/></AppShell></PrivateRoute>}/>
+        <Route path="/chat"      element={<PrivateRoute><AppShell><ReviewChat/></AppShell></PrivateRoute>}/>
+        <Route path="/respond"   element={<PrivateRoute><AppShell><AutoResponder/></AppShell></PrivateRoute>}/>
+      <Route path="/generate"  element={<PrivateRoute><AppShell><ResponseGenerator/></AppShell></PrivateRoute>}/>
+      <Route path="/analyze"   element={<PrivateRoute><AppShell><CustomAnalysis/></AppShell></PrivateRoute>}/>
       <Route path="/reports"   element={<PrivateRoute><AppShell><Reports/></AppShell></PrivateRoute>}/>
-      <Route path="/settings"  element={<PrivateRoute><AppShell><Settings/></AppShell></PrivateRoute>}/>
+        <Route path="/settings"  element={<PrivateRoute><AppShell><Settings/></AppShell></PrivateRoute>}/>
 
-      {/* Fallback */}
-      <Route path="*" element={<Navigate to="/" replace/>}/>
-    </Routes>
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/" replace/>}/>
+      </Routes>
+    </Suspense>
   );
 }
 

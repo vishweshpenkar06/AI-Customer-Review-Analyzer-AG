@@ -1,79 +1,126 @@
+import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
 import { useReviews } from '../../context/ReviewContext';
-
-const PAGE_TITLES = {
-  '/dashboard':  { title: 'Dashboard',       icon: '📊' },
-  '/upload':     { title: 'Upload Reviews',  icon: '📤' },
-  '/reviews':    { title: 'Review Explorer', icon: '🔍' },
-  '/trends':     { title: 'Trends',          icon: '📈' },
-  '/responses':  { title: 'AI Responses',    icon: '💬' },
-  '/reports':    { title: 'Reports',         icon: '📋' },
-  '/settings':   { title: 'Settings',        icon: '⚙️' },
-};
+import CommandPalette from '../UI/CommandPalette';
+import { useKeyboardShortcuts, KeyboardShortcutsModal } from '../UI/KeyboardShortcuts';
+import toast from 'react-hot-toast';
 
 export default function Header() {
-  const { user } = useAuth();
-  const { isAnalyzing, analyzeProgress } = useReviews();
   const location = useLocation();
   const navigate = useNavigate();
-  const page = PAGE_TITLES[location.pathname] || { title: 'ReviewIQ', icon: '🧠' };
+  const { setExecutiveBriefing, clearChatHistory } = useReviews();
+  const { showHelp, setShowHelp } = useKeyboardShortcuts();
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setCmdOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
+  const handleAction = (action) => {
+    switch (action) {
+      case 'regenerate-briefing':
+        setExecutiveBriefing('');
+        toast.success('Briefing cleared. Navigate to Dashboard to regenerate.');
+        navigate('/dashboard');
+        break;
+      case 'clear-chat':
+        clearChatHistory();
+        toast.success('Chat history cleared.');
+        break;
+      case 'export-chat':
+        toast.success('Chat export coming soon!');
+        break;
+      default:
+        break;
+    }
+  };
+
+  const getPageTitle = () => {
+    switch (location.pathname) {
+      case '/dashboard': return 'Command Center';
+      case '/explore':   return 'Review Database';
+      case '/chat':      return 'Interactive AI Chat (RAG)';
+      case '/respond':   return 'Auto-Responder Queue';
+      case '/generate':  return 'AI Response Generator';
+      case '/analyze':   return 'Custom Analysis Templates';
+      case '/trends':    return 'Heatmaps & Predictive Trends';
+      case '/upload':    return 'Data Ingestion Suite';
+      case '/reports':   return 'Reports & Briefings';
+      case '/settings':  return 'System Preferences';
+      default: return 'ReviewIQ Enterprise';
+    }
+  };
 
   return (
-    <header style={{
-      height: 'var(--header-height)',
-      background: 'rgba(17, 24, 39, 0.9)',
-      borderBottom: '1px solid var(--border)',
-      backdropFilter: 'blur(12px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      padding: '0 32px',
-      position: 'sticky', top: 0, zIndex: 50,
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <span style={{ fontSize: '1.3rem' }}>{page.icon}</span>
-        <h1 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0 }}>{page.title}</h1>
-        {isAnalyzing && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: '8px',
-            padding: '4px 12px', borderRadius: '99px',
-            background: 'rgba(99,102,241,0.15)',
-            border: '1px solid rgba(99,102,241,0.3)',
-          }}>
-            <div className="spinner" style={{ width: '14px', height: '14px', borderWidth: '2px' }}/>
-            <span style={{ fontSize: '0.75rem', color: 'var(--accent-light)', fontWeight: 600 }}>
-              Analyzing {analyzeProgress.current > 0
-                ? `${analyzeProgress.current}/${analyzeProgress.total}`
-                : 'reviews'}…
-            </span>
-          </div>
-        )}
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <button
-          onClick={() => navigate('/upload')}
-          className="btn btn-primary btn-sm"
-          style={{ gap: '6px' }}
-        >
-          + Add Reviews
-        </button>
-
-        {/* Avatar */}
-        <div
-          onClick={() => navigate('/settings')}
-          style={{
-            width: '36px', height: '36px', borderRadius: '50%',
-            background: 'var(--gradient-accent)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontWeight: 700, fontSize: '0.85rem', color: 'white',
-            cursor: 'pointer',
-            border: '2px solid var(--border)',
-          }}
-          title={user?.email}
-        >
-          {(user?.businessName || user?.email || 'U')[0].toUpperCase()}
+    <>
+      <header style={{
+        height: '90px', padding: '0 40px',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        position: 'sticky', top: 0, zIndex: 90,
+        background: 'linear-gradient(180deg, rgba(3,4,11,0.9) 0%, rgba(3,4,11,0) 100%)',
+        backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
+        maskImage: 'linear-gradient(to bottom, black 60%, transparent 100%)',
+        WebkitMaskImage: 'linear-gradient(to bottom, black 60%, transparent 100%)',
+      }}>
+        <div>
+          <h1 style={{ fontSize: '1.4rem', fontWeight: 700, letterSpacing: '-0.02em', margin: 0, display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {getPageTitle()}
+            {location.pathname === '/dashboard' && (
+              <span className="badge badge-ai" style={{ animation: 'pulseGlow 2s infinite' }}>
+                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-cyan)' }}/>
+                LIVE SYSTEM
+              </span>
+            )}
+          </h1>
         </div>
-      </div>
-    </header>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+          <button
+            onClick={() => setCmdOpen(true)}
+            aria-label="Open command palette (Ctrl+K)"
+            style={{
+              background: 'rgba(255,255,255,0.03)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              borderRadius: 'var(--radius-pill)',
+              padding: '8px 16px',
+              display: 'flex', alignItems: 'center', gap: '40px',
+              color: 'var(--text-muted)', fontSize: '0.85rem',
+              cursor: 'pointer', transition: 'all var(--transition-fast)',
+              boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)',
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.borderColor = 'var(--text-secondary)'}
+            onMouseLeave={(e) => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '1rem' }}>⌘</span> Ask AI anything...
+            </span>
+            <span style={{
+              background: 'rgba(255,255,255,0.1)', padding: '2px 6px',
+              borderRadius: '4px', fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)'
+            }}>Cmd K</span>
+          </button>
+
+          <div style={{ width: '1px', height: '24px', background: 'var(--border-light)' }}></div>
+
+          <button aria-label="Notifications" style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '1.2rem', cursor: 'pointer', position: 'relative' }}>
+            🔔
+            <span style={{
+              position: 'absolute', top: 0, right: 0,
+              width: '8px', height: '8px', borderRadius: '50%',
+              background: 'var(--danger)', border: '2px solid var(--bg-deep)'
+            }}/>
+          </button>
+        </div>
+      </header>
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} onAction={handleAction} />
+      <KeyboardShortcutsModal open={showHelp} onClose={() => setShowHelp(false)} />
+    </>
   );
 }

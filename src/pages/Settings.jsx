@@ -6,11 +6,11 @@ import { Modal } from '../components/UI/Modal';
 import toast from 'react-hot-toast';
 
 const INDUSTRIES = ['Restaurant & Café', 'Hotel & Hospitality', 'Retail', 'E-commerce', 'Health & Beauty', 'Fitness & Gym', 'Healthcare & Clinic', 'Services', 'Other'];
-const TABS = ['Profile', 'API Key', 'Subscription', 'Danger Zone'];
+const TABS = ['Profile', 'API Key', 'Subscription', 'Data Backup', 'Danger Zone'];
 
 export default function Settings() {
   const { user, updateUser } = useAuth();
-  const { reviews, responses, analyses, deleteAllData } = useReviews();
+  const { reviews, responses, analyses, chatHistory, deleteAllData } = useReviews();
   const [tab, setTab] = useState('Profile');
   const [profile, setProfile] = useState({
     businessName: user?.businessName || '',
@@ -219,12 +219,114 @@ export default function Settings() {
           {isPro && (
             <div className="alert alert-success">
               ✅ You're on Pro! All features unlocked.
-              <br/><small>AI responses used: {savedResponses?.length || responses.length} · Reviews this month: {reviews.length}</small>
+              <br/>              <small>AI responses used: {responses.length} · Reviews this month: {reviews.length}</small>
             </div>
           )}
 
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '12px' }}>
             Usage stats: {reviews.length} reviews · {analyses.length} analyses · {responses.length} AI responses
+          </div>
+        </div>
+      )}
+
+      {/* Data Backup */}
+      {tab === 'Data Backup' && (
+        <div className="card" style={{ padding: '28px' }}>
+          <h3 style={{ marginBottom: '8px' }}>Data Backup & Restore</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
+            Export all your data as a JSON file, or restore from a previous backup.
+          </p>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            {/* Export */}
+            <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-elevated)' }}>
+              <h4 style={{ marginBottom: '8px', fontSize: '0.95rem' }}>Export Data</h4>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
+                Download a backup of all reviews, analyses, responses, and chat history.
+              </p>
+              <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => {
+                const backup = {
+                  version: 1,
+                  exportedAt: new Date().toISOString(),
+                  reviews: JSON.parse(localStorage.getItem('v3_reviews') || '[]'),
+                  analyses: JSON.parse(localStorage.getItem('v3_analyses') || '[]'),
+                  responses: JSON.parse(localStorage.getItem('v3_responses') || '[]'),
+                  chatHistory: JSON.parse(localStorage.getItem('v3_chatHistory') || '[]'),
+                  draftQueue: JSON.parse(localStorage.getItem('v3_draftQueue') || '[]'),
+                  executiveBriefing: localStorage.getItem('v3_execBrief') || '',
+                  user: JSON.parse(localStorage.getItem('reviewiq_user') || 'null'),
+                };
+                const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `ReviewIQ_Backup_${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                toast.success('Backup exported successfully!');
+              }}>
+                Export Backup
+              </button>
+            </div>
+
+            {/* Import */}
+            <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-elevated)' }}>
+              <h4 style={{ marginBottom: '8px', fontSize: '0.95rem' }}>Restore Data</h4>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
+                Import data from a ReviewIQ backup file. This will merge with existing data.
+              </p>
+              <input
+                id="restore-file-input"
+                type="file"
+                accept=".json"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = (ev) => {
+                    try {
+                      const backup = JSON.parse(ev.target.result);
+                      if (!backup.version || !backup.reviews) {
+                        toast.error('Invalid backup file format.');
+                        return;
+                      }
+                      // Merge reviews (avoid duplicates by ID)
+                      const existingReviews = JSON.parse(localStorage.getItem('v3_reviews') || '[]');
+                      const existingIds = new Set(existingReviews.map(r => r.id));
+                      const newReviews = backup.reviews.filter(r => !existingIds.has(r.id));
+                      localStorage.setItem('v3_reviews', JSON.stringify([...existingReviews, ...newReviews]));
+
+                      // Merge analyses
+                      const existingAnalyses = JSON.parse(localStorage.getItem('v3_analyses') || '[]');
+                      const existingAnalysisIds = new Set(existingAnalyses.map(a => a.reviewId));
+                      const newAnalyses = backup.analyses.filter(a => !existingAnalysisIds.has(a.reviewId));
+                      localStorage.setItem('v3_analyses', JSON.stringify([...existingAnalyses, ...newAnalyses]));
+
+                      // Merge responses
+                      const existingResponses = JSON.parse(localStorage.getItem('v3_responses') || '[]');
+                      const newResponses = backup.responses || [];
+                      localStorage.setItem('v3_responses', JSON.stringify([...existingResponses, ...newResponses]));
+
+                      toast.success(`Restored ${newReviews.length} new reviews, ${newAnalyses.length} new analyses.`);
+                      setTimeout(() => window.location.reload(), 1000);
+                    } catch (err) {
+                      toast.error('Failed to parse backup file.');
+                    }
+                  };
+                  reader.readAsText(file);
+                }}
+              />
+              <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => {
+                document.getElementById('restore-file-input').click();
+              }}>
+                Import Backup
+              </button>
+            </div>
+          </div>
+
+          <div className="alert alert-info" style={{ marginTop: '16px' }}>
+            Backup includes: {reviews.length} reviews, {analyses.length} analyses, {responses.length} responses, {chatHistory.length} chat messages
           </div>
         </div>
       )}

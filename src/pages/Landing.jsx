@@ -4,9 +4,12 @@ const features = [
   { icon: '🧠', title: 'AI Sentiment Analysis', desc: 'Classify every review as positive, neutral, or negative with confidence scores.' },
   { icon: '🎯', title: 'Theme Extraction', desc: 'Discover what topics — staff, food, parking, service — customers mention most.' },
   { icon: '💬', title: 'AI Response Generator', desc: 'Get intelligent, tone-matched responses to every review in one click.' },
-  { icon: '📈', title: 'Trend Analysis', desc: 'Spot patterns over time and compare months to see if you\'re improving.' },
-  { icon: '💪', title: 'Strength & Weakness Reports', desc: 'Instantly know what customers love and what needs fixing.' },
-  { icon: '📋', title: 'Exportable PDF Reports', desc: 'Download polished reports to share with your team or investors.' },
+  { icon: '📈', title: 'Trend Analysis', desc: 'Spot patterns over time with 6+ interactive charts including sentiment, ratings, and emotions.' },
+  { icon: '🔬', title: 'Custom Analysis Templates', desc: 'Define domain-specific analysis prompts for delivery speed, quality, hygiene, and more.' },
+  { icon: '📋', title: 'Exportable Reports', desc: 'Download polished PDF briefings or CSV exports to share with your team.' },
+  { icon: '⚡', title: 'Command Palette', desc: 'Navigate instantly with Cmd+K — search pages, run actions, and control the app.' },
+  { icon: '🧠', title: 'AI Oracle Chat', desc: 'Ask natural language questions about your review data and get AI-powered insights.' },
+  { icon: '🛡', title: 'Resilient AI Pipeline', desc: 'Automatic retries, response caching, and token tracking keep analysis reliable.' },
 ];
 
 const tiers = [

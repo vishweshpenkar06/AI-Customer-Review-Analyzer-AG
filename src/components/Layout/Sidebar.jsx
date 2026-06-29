@@ -2,135 +2,104 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useReviews } from '../../context/ReviewContext';
 
-const FREE_REVIEW_LIMIT = 50;
-
-const navItems = [
-  { to: '/dashboard',   icon: '📊', label: 'Dashboard'    },
-  { to: '/upload',      icon: '📤', label: 'Upload Reviews' },
-  { to: '/reviews',     icon: '🔍', label: 'Review Explorer' },
-  { to: '/trends',      icon: '📈', label: 'Trends'        },
-  { to: '/responses',   icon: '💬', label: 'AI Responses'  },
-  { to: '/reports',     icon: '📋', label: 'Reports'       },
-];
-
 export default function Sidebar() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { reviews } = useReviews();
   const navigate = useNavigate();
-  const usagePercent = Math.min(100, Math.round((reviews.length / FREE_REVIEW_LIMIT) * 100));
-  const isPro = user?.subscriptionTier === 'pro';
 
-  const handleLogout = () => { logout(); navigate('/'); };
+  const links = [
+    { to: '/dashboard', icon: '✦', label: 'Command Center' },
+    { to: '/explore',   icon: '⊞', label: 'Review Database' },
+    { to: '/chat',      icon: '🧠', label: 'Ask AI (RAG)' },
+    { to: '/respond',   icon: '💬', label: 'Auto-Responder' },
+    { to: '/generate',  icon: '✍', label: 'Response Generator' },
+    { to: '/analyze',   icon: '🔬', label: 'Custom Analysis' },
+    { to: '/trends',    icon: '∿', label: 'Heatmaps & Trends' },
+  ];
 
   return (
     <aside style={{
-      width: 'var(--sidebar-width)',
-      background: 'var(--bg-surface)',
-      borderRight: '1px solid var(--border)',
-      position: 'fixed', top: 0, left: 0, bottom: 0,
+      width: '280px', margin: '20px 0 20px 20px',
       display: 'flex', flexDirection: 'column',
-      zIndex: 100,
-      overflowY: 'auto',
+      background: 'var(--bg-elevated)',
+      backdropFilter: 'blur(30px)', WebkitBackdropFilter: 'blur(30px)',
+      border: '1px solid var(--border-light)',
+      borderRadius: 'var(--radius-lg)',
+      boxShadow: '0 20px 40px rgba(0,0,0,0.4)',
+      position: 'relative', overflow: 'hidden', zIndex: 100,
     }}>
-      {/* Logo */}
-      <div style={{ padding: '20px', borderBottom: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{
-            width: '36px', height: '36px', borderRadius: '10px',
-            background: 'var(--gradient-accent)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontWeight: 800, fontSize: '0.9rem', color: 'white',
-          }}>IQ</div>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-primary)' }}>ReviewIQ</div>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>AI Review Analyzer</div>
-          </div>
+      {/* Glare effect */}
+      <div style={{
+        position: 'absolute', top: 0, left: 0, right: 0, height: '100px',
+        background: 'linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%)',
+        pointerEvents: 'none'
+      }}/>
+
+      <div style={{ padding: '32px 24px 20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{
+          width: '38px', height: '38px', borderRadius: '12px',
+          background: 'var(--gradient-ai)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontWeight: 900, fontSize: '1.1rem', color: '#fff',
+          boxShadow: 'var(--accent-glow)'
+        }}>IQ</div>
+        <div style={{ fontWeight: 800, fontSize: '1.25rem', letterSpacing: '-0.03em' }}>
+          Review<span style={{ color: 'var(--accent-cyan)' }}>IQ</span>
+          <div style={{ fontSize: '0.65rem', color: 'var(--accent-purple)', fontWeight: 600, letterSpacing: '0.1em', marginTop: '-2px' }}>ENTERPRISE</div>
         </div>
       </div>
 
-      {/* Business name */}
-      {user?.businessName && (
-        <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: '2px' }}>Business</div>
-          <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)',
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {user.businessName}
-          </div>
-        </div>
-      )}
-
-      {/* Nav */}
-      <nav style={{ flex: 1, padding: '12px 0' }}>
-        {navItems.map(({ to, icon, label }) => (
-          <NavLink
-            key={to} to={to}
+      <nav aria-label="Main navigation" style={{ padding: '0 16px', flex: 1, display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '16px' }}>
+        {links.map(link => (
+          <NavLink key={link.to} to={link.to}
+            aria-label={link.label}
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             style={({ isActive }) => ({
-              display: 'flex', alignItems: 'center', gap: '10px',
-              padding: '10px 20px', margin: '2px 8px',
-              borderRadius: 'var(--radius-sm)',
+              display: 'flex', alignItems: 'center', gap: '14px',
+              padding: '12px 16px', borderRadius: 'var(--radius-sm)',
               color: isActive ? 'white' : 'var(--text-secondary)',
-              background: isActive ? 'var(--gradient-accent)' : 'transparent',
-              fontWeight: isActive ? 600 : 400,
-              fontSize: '0.875rem',
-              textDecoration: 'none',
-              transition: 'all var(--transition)',
-              boxShadow: isActive ? '0 4px 12px rgba(99,102,241,0.3)' : 'none',
+              textDecoration: 'none', fontSize: '0.95rem', fontWeight: isActive ? 600 : 500,
+              background: isActive ? 'rgba(99,102,241,0.1)' : 'transparent',
+              border: `1px solid ${isActive ? 'rgba(99,102,241,0.2)' : 'transparent'}`,
+              boxShadow: isActive ? 'inset 2px 0 0 var(--accent-cyan), 0 4px 12px rgba(0,0,0,0.2)' : 'none',
+              transition: 'all var(--transition-fast)'
             })}
           >
-            <span style={{ fontSize: '1rem' }}>{icon}</span>
-            {label}
+            <span style={{ 
+              fontSize: '1.2rem', 
+              color: 'var(--accent-purple)',
+              filter: 'drop-shadow(0 0 8px rgba(139,92,246,0.6))',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', width: '24px'
+            }}>{link.icon}</span>
+            {link.label}
           </NavLink>
         ))}
       </nav>
 
-      {/* Usage Meter (Free tier) */}
-      {!isPro && (
-        <div style={{ padding: '16px 20px', borderTop: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Monthly Reviews</span>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: usagePercent >= 80 ? 'var(--danger)' : 'var(--text-secondary)' }}>
-              {reviews.length}/{FREE_REVIEW_LIMIT}
-            </span>
+      <div style={{ padding: '24px', borderTop: '1px solid var(--border-dim)' }}>
+        <button className="btn btn-ai" style={{ width: '100%', marginBottom: '16px' }}
+          onClick={() => navigate('/upload')}>
+          + Ingest Reviews
+        </button>
+        
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{
+            width: '36px', height: '36px', borderRadius: '50%',
+            background: 'rgba(255,255,255,0.05)', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', fontSize: '1rem',
+            border: '1px solid var(--border-light)'
+          }}>
+            {user?.businessName?.charAt(0) || 'U'}
           </div>
-          <div style={{ height: '4px', background: 'var(--border)', borderRadius: '99px', overflow: 'hidden' }}>
-            <div style={{
-              height: '100%', borderRadius: '99px',
-              width: `${usagePercent}%`,
-              background: usagePercent >= 80 ? 'var(--danger)' : 'var(--gradient-accent)',
-              transition: 'width 0.5s ease',
-            }}/>
+          <div style={{ flex: 1, overflow: 'hidden' }}>
+            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'white', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+              {user?.businessName || 'Business Name'}
+            </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Pro Edge Plan</div>
           </div>
-          <button
-            onClick={() => navigate('/settings')}
-            className="btn btn-primary btn-sm"
-            style={{ width: '100%', marginTop: '12px', fontSize: '0.75rem' }}
-          >
-            ✨ Upgrade to Pro
-          </button>
+          <button style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1.2rem' }}
+            onClick={() => navigate('/settings')}>⚙</button>
         </div>
-      )}
-
-      {/* Settings & Logout */}
-      <div style={{ padding: '12px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <NavLink to="/settings"
-          style={({ isActive }) => ({
-            display: 'flex', alignItems: 'center', gap: '10px',
-            padding: '8px 12px', borderRadius: 'var(--radius-sm)',
-            color: isActive ? 'var(--accent-light)' : 'var(--text-muted)',
-            fontSize: '0.8rem', textDecoration: 'none',
-            transition: 'color var(--transition)',
-          })}
-        >⚙️ Settings</NavLink>
-        <button
-          onClick={handleLogout}
-          style={{
-            display: 'flex', alignItems: 'center', gap: '10px',
-            padding: '8px 12px', borderRadius: 'var(--radius-sm)',
-            color: 'var(--text-muted)', fontSize: '0.8rem',
-            background: 'none', border: 'none', cursor: 'pointer',
-            textAlign: 'left', transition: 'color var(--transition)',
-          }}
-        >🚪 Sign out</button>
       </div>
     </aside>
   );

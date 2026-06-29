@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
-import { analyzeReviewBatch, generateBatchReport, hasApiKey } from '../services/geminiService';
+import { analyzeReviewBatch, hasApiKey } from '../services/geminiService';
 import toast from 'react-hot-toast';
 import Papa from 'papaparse';
 import { Modal } from '../components/UI/Modal';
@@ -92,10 +92,7 @@ export default function UploadReviews() {
         if (newReviews[i]) addAnalysis({ ...analysis, reviewId: newReviews[i].id });
       });
 
-      // Generate batch report
-      try {
-        await generateBatchReport(analyses, newReviews, user?.industry || 'General');
-      } catch {}
+
 
       toast.success(`✅ ${lines.length} reviews analyzed successfully!`);
       navigate('/dashboard');

@@ -1,16 +1,56 @@
-# React + Vite
+# ReviewIQ — AI Customer Review Analyzer
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Turn customer reviews into business intelligence. Analyze sentiment, extract insights, spot trends, and generate AI responses — all powered by Google Gemini.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **AI Sentiment Analysis** — Classify reviews as positive/neutral/negative with confidence scores
+- **Theme & Emotion Extraction** — Discover what topics and emotions customers mention most
+- **AI Response Generator** — Get tone-matched responses (Professional, Friendly, Apologetic, Grateful)
+- **Auto-Responder Queue** — AI pre-drafts responses for critical reviews; approve or reject
+- **Custom Analysis Templates** — Domain-specific prompts for delivery speed, quality, hygiene, etc.
+- **Interactive AI Oracle** — Ask natural language questions about your review data (RAG)
+- **Trend Analysis** — 6+ charts: sentiment over time, rating distribution, emotion cloud, theme frequency
+- **Executive Briefing** — AI-generated daily summary of your review health
+- **PDF & CSV Export** — Professional C-suite briefings or raw data exports
+- **Command Palette** — Navigate instantly with Cmd+K
+- **CSV Import** — Drag-and-drop CSV with auto column detection
 
-## React Compiler
+## Tech Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Layer | Technology |
+|-------|-----------|
+| Framework | React 19 + Vite 8 |
+| AI Backend | Google Gemini 1.5 Flash |
+| Charts | Recharts |
+| PDF | jsPDF |
+| CSV | PapaParse |
+| Styling | Custom dark glassmorphic design system |
 
-## Expanding the ESLint configuration
+## Getting Started
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+npm install
+npm run dev
+```
+
+1. Sign up for a free account
+2. Go to Settings → API Key and enter your [Gemini API key](https://aistudio.google.com/app/apikey)
+3. Upload reviews via paste or CSV
+4. Explore your dashboard, trends, and AI insights
+
+## Project Structure
+
+```
+src/
+  pages/           # 13 page components (lazy-loaded)
+  components/      # Layout (Header, Sidebar) + UI (Modal, Cards, Badges)
+  context/         # AuthContext + ReviewContext (localStorage persistence)
+  services/        # geminiService (5 AI agents with retry/caching)
+  hooks/           # useDebounce
+  index.css        # Full dark design system
+```
+
+## License
+
+MIT
