@@ -43,78 +43,90 @@ export default function Header() {
   };
 
   const getPageTitle = () => {
-    switch (location.pathname) {
-      case '/dashboard': return 'Command Center';
-      case '/explore':   return 'Review Database';
-      case '/chat':      return 'Interactive AI Chat (RAG)';
-      case '/respond':   return 'Auto-Responder Queue';
-      case '/generate':  return 'AI Response Generator';
-      case '/analyze':   return 'Custom Analysis Templates';
-      case '/trends':    return 'Heatmaps & Predictive Trends';
-      case '/upload':    return 'Data Ingestion Suite';
-      case '/reports':   return 'Reports & Briefings';
-      case '/settings':  return 'System Preferences';
-      default: return 'ReviewIQ Enterprise';
-    }
+    const titles = {
+      '/dashboard': 'Dashboard',
+      '/explore': 'Review Database',
+      '/chat': 'Ask AI',
+      '/respond': 'Auto-Responder',
+      '/generate': 'Compose Response',
+      '/analyze': 'Custom Analysis',
+      '/trends': 'Trends',
+      '/upload': 'Import Reviews',
+      '/reports': 'Reports',
+      '/settings': 'Settings',
+    };
+    return titles[location.pathname] || 'ReviewIQ';
   };
 
   return (
     <>
       <header style={{
-        height: '90px', padding: '0 40px',
+        height: '64px', padding: '0 32px',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        borderBottom: '1px solid var(--border)',
+        background: '#ffffff',
         position: 'sticky', top: 0, zIndex: 90,
-        background: 'linear-gradient(180deg, rgba(3,4,11,0.9) 0%, rgba(3,4,11,0) 100%)',
-        backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
-        maskImage: 'linear-gradient(to bottom, black 60%, transparent 100%)',
-        WebkitMaskImage: 'linear-gradient(to bottom, black 60%, transparent 100%)',
       }}>
-        <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 700, letterSpacing: '-0.02em', margin: 0, display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <h1 style={{ fontSize: '1.1rem', fontWeight: 600, margin: 0, letterSpacing: '-0.01em' }}>
             {getPageTitle()}
-            {location.pathname === '/dashboard' && (
-              <span className="badge badge-ai" style={{ animation: 'pulseGlow 2s infinite' }}>
-                <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-cyan)' }}/>
-                LIVE SYSTEM
-              </span>
-            )}
           </h1>
+          {location.pathname === '/dashboard' && (
+            <span className="badge badge-success" style={{ fontSize: '0.65rem' }}>
+              Live
+            </span>
+          )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {/* Search trigger */}
           <button
             onClick={() => setCmdOpen(true)}
             aria-label="Open command palette (Ctrl+K)"
             style={{
-              background: 'rgba(255,255,255,0.03)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              borderRadius: 'var(--radius-pill)',
-              padding: '8px 16px',
-              display: 'flex', alignItems: 'center', gap: '40px',
-              color: 'var(--text-muted)', fontSize: '0.85rem',
-              cursor: 'pointer', transition: 'all var(--transition-fast)',
-              boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)',
+              display: 'flex', alignItems: 'center', gap: '8px',
+              padding: '7px 14px', borderRadius: 'var(--radius-md)',
+              background: 'var(--paper-sunken)',
+              border: '1px solid var(--border)',
+              color: 'var(--text-tertiary)', fontSize: '0.8rem',
+              cursor: 'pointer', transition: 'all 0.12s var(--ease)',
+              fontFamily: "'DM Sans', sans-serif",
             }}
-            onMouseEnter={(e) => e.currentTarget.style.borderColor = 'var(--text-secondary)'}
-            onMouseLeave={(e) => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'}
+            onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--border-strong)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.color = 'var(--text-tertiary)'; }}
           >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '1rem' }}>⌘</span> Ask AI anything...
-            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            Search...
             <span style={{
-              background: 'rgba(255,255,255,0.1)', padding: '2px 6px',
-              borderRadius: '4px', fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-secondary)'
-            }}>Cmd K</span>
+              marginLeft: '24px',
+              padding: '1px 5px', borderRadius: '3px',
+              background: 'rgba(0,0,0,0.06)',
+              fontSize: '0.65rem', fontFamily: 'monospace',
+            }}>&#8984;K</span>
           </button>
 
-          <div style={{ width: '1px', height: '24px', background: 'var(--border-light)' }}></div>
-
-          <button aria-label="Notifications" style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '1.2rem', cursor: 'pointer', position: 'relative' }}>
-            🔔
+          {/* Notifications */}
+          <button
+            aria-label="Notifications"
+            style={{
+              background: 'none', border: 'none',
+              color: 'var(--text-tertiary)', cursor: 'pointer',
+              padding: '6px', borderRadius: 'var(--radius-sm)',
+              transition: 'all 0.12s var(--ease)',
+              position: 'relative',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'var(--paper-sunken)'; }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'none'; }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
             <span style={{
-              position: 'absolute', top: 0, right: 0,
-              width: '8px', height: '8px', borderRadius: '50%',
-              background: 'var(--danger)', border: '2px solid var(--bg-deep)'
+              position: 'absolute', top: '4px', right: '4px',
+              width: '6px', height: '6px', borderRadius: '50%',
+              background: 'var(--rose)',
             }}/>
           </button>
         </div>

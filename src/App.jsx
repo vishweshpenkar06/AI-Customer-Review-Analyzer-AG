@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ReviewProvider } from './context/ReviewContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 import Sidebar from './components/Layout/Sidebar';
 import Header  from './components/Layout/Header';
@@ -11,6 +12,8 @@ import Header  from './components/Layout/Header';
 const Landing           = lazy(() => import('./pages/Landing'));
 const Login             = lazy(() => import('./pages/Login'));
 const Signup            = lazy(() => import('./pages/Signup'));
+const ForgotPassword    = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword     = lazy(() => import('./pages/ResetPassword'));
 const Onboarding        = lazy(() => import('./pages/Onboarding'));
 const Dashboard         = lazy(() => import('./pages/Dashboard'));
 const UploadReviews     = lazy(() => import('./pages/UploadReviews'));
@@ -76,6 +79,8 @@ function AppRoutes() {
         <Route path="/" element={<Landing/>}/>
         <Route path="/login"  element={<PublicOnlyRoute><Login/></PublicOnlyRoute>}/>
         <Route path="/signup" element={<PublicOnlyRoute><Signup/></PublicOnlyRoute>}/>
+        <Route path="/forgot-password" element={<PublicOnlyRoute><ForgotPassword/></PublicOnlyRoute>}/>
+        <Route path="/reset-password/:token" element={<PublicOnlyRoute><ResetPassword/></PublicOnlyRoute>}/>
         <Route path="/onboarding" element={<PrivateRoute><Onboarding/></PrivateRoute>}/>
 
         {/* Protected App */}
@@ -100,10 +105,11 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <ReviewProvider>
-          <AppRoutes/>
-          <Toaster
+      <ErrorBoundary>
+        <AuthProvider>
+          <ReviewProvider>
+            <AppRoutes/>
+            <Toaster
             position="top-right"
             toastOptions={{
               style: {
@@ -119,6 +125,7 @@ export default function App() {
           />
         </ReviewProvider>
       </AuthProvider>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

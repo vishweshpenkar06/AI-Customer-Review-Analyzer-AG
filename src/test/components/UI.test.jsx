@@ -93,13 +93,13 @@ describe('SentimentBadge', () => {
   it('renders with xs size', () => {
     const { container } = render(<SentimentBadge label="positive" size="xs" />);
     const badge = container.querySelector('.badge');
-    expect(badge.style.fontSize).toBe('0.65rem');
+    expect(badge.style.fontSize).toBe('0.6rem');
   });
 
   it('renders with default sm size', () => {
     const { container } = render(<SentimentBadge label="positive" />);
     const badge = container.querySelector('.badge');
-    expect(badge.style.fontSize).toBe('');
+    expect(badge.style.fontSize).toBe('0.65rem');
   });
 });
 
@@ -146,14 +146,12 @@ describe('StatCard', () => {
 
   it('renders trend arrow for positive trend', () => {
     render(<StatCard icon="📊" label="Score" value={85} trend={12} />);
-    expect(screen.getByText(/↑/)).toBeDefined();
-    expect(screen.getByText(/12%/)).toBeDefined();
+    expect(screen.getByText(/\+12%/)).toBeDefined();
   });
 
   it('renders trend arrow for negative trend', () => {
     render(<StatCard icon="📊" label="Score" value={85} trend={-5} />);
-    expect(screen.getByText(/↓/)).toBeDefined();
-    expect(screen.getByText(/5%/)).toBeDefined();
+    expect(screen.getByText(/-5%/)).toBeDefined();
   });
 
   it('renders dash when value is null', () => {

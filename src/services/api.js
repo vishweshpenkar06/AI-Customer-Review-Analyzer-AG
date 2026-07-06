@@ -1,0 +1,74 @@
+// Frontend API Client for ReviewIQ Backend
+// Drop-in replacement for localStorage-based context
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+
+// Generic fetch wrapper with auth
+async function apiFetch(endpoint, options = {}) {
+  const token = localStorage.getItem('reviewiq_token');
+  
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+    credentials: 'include',
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Request failed' }));
+    throw new Error(err.error || `API error: ${res.status}`);
+  }
+
+  return res.json();
+}
+
+// Auth API
+export const authAPI = {
+  signup: (data) => apiFetch('/auth/signup', { method: 'POST', body: JSON.stringify(data) }),
+  login: (data) => apiFetch('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  logout: () => apiFetch('/auth/logout', { method: 'POST' }),
+  me: () => apiFetch('/auth/me'),
+  update: (data) => apiFetch('/auth/me', { method: 'PUT', body: JSON.stringify(data) }),
+  forgotPassword: (email) => apiFetch('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
+  resetPassword: (token, password) => apiFetch('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword: password }) }),
+};
+
+// Reviews API
+export const reviewsAPI = {
+  list: () => apiFetch('/reviews'),
+  add: (reviews) => apiFetch('/reviews', { method: 'POST', body: JSON.stringify({ reviews }) }),
+  delete: (id) => apiFetch(`/reviews/${id}`, { method: 'DELETE' }),
+  deleteAll: () => apiFetch('/reviews', { method: 'DELETE' }),
+};
+
+// Analyses API
+export const analysesAPI = {
+  list: () => apiFetch('/analyses'),
+  add: (analysis) => apiFetch('/analyses', { method: 'POST', body: JSON.stringify(analysis) }),
+  bulkAdd: (analyses) => apiFetch('/analyses/bulk', { method: 'POST', body: JSON.stringify({ analyses }) }),
+};
+
+// Gemini API (proxied through backend)
+export const geminiAPI = {
+  analyze: (reviews, industry) => apiFetch('/gemini/analyze', { method: 'POST', body: JSON.stringify({ reviews, industry }) }),
+  briefing: (stats, recentReviews) => apiFetch('/gemini/briefing', { method: 'POST', body: JSON.stringify({ stats, recentReviews }) }),
+  draft: (data) => apiFetch('/gemini/draft', { method: 'POST', body: JSON.stringify(data) }),
+  chat: (data) => apiFetch('/gemini/chat', { method: 'POST', body: JSON.stringify(data) }),
+  custom: (data) => apiFetch('/gemini/custom', { method: 'POST', body: JSON.stringify(data) }),
+  testKey: () => apiFetch('/gemini/test-key', { method: 'POST' }),
+};
+
+// Businesses API (multi-tenancy)
+export const businessesAPI = {
+  list: () => apiFetch('/businesses'),
+  create: (data) => apiFetch('/businesses', { method: 'POST', body: JSON.stringify(data) }),
+  update: (id, data) => apiFetch(`/businesses/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  delete: (id) => apiFetch(`/businesses/${id}`, { method: 'DELETE' }),
+  getMembers: (id) => apiFetch(`/businesses/${id}/members`),
+  invite: (id, email, role) => apiFetch(`/businesses/${id}/invite`, { method: 'POST', body: JSON.stringify({ email, role }) }),
+  updateMemberRole: (id, userId, role) => apiFetch(`/businesses/${id}/members/${userId}`, { method: 'PUT', body: JSON.stringify({ role }) }),
+  removeMember: (id, userId) => apiFetch(`/businesses/${id}/members/${userId}`, { method: 'DELETE' }),
+};

@@ -1,4 +1,6 @@
+// Updated AuthContext with API integration
 import { createContext, useContext, useState, useEffect } from 'react';
+import { authAPI } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -7,51 +9,55 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const stored = localStorage.getItem('reviewiq_user');
-    if (stored) {
-      try { setUser(JSON.parse(stored)); } catch {}
+    const token = localStorage.getItem('reviewiq_token');
+    if (token) {
+      authAPI.me()
+        .then(({ user }) => setUser(user))
+        .catch(() => localStorage.removeItem('reviewiq_token'))
+        .finally(() => setLoading(false));
+    } else {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
-  const signup = ({ email, password, businessName, industry, location }) => {
-    const newUser = {
-      id: crypto.randomUUID(),
-      email,
-      businessName: businessName || 'My Business',
-      industry: industry || 'Other',
-      location: location || '',
-      createdAt: new Date().toISOString(),
-      subscriptionTier: 'free',
-      onboardingComplete: false,
-    };
-    localStorage.setItem('reviewiq_user', JSON.stringify(newUser));
-    setUser(newUser);
-    return newUser;
-  };
-
-  const login = ({ email, password }) => {
-    const stored = localStorage.getItem('reviewiq_user');
-    if (!stored) return { error: 'No account found. Please sign up first.' };
+  const signup = async ({ email, password, businessName, industry, location }) => {
     try {
-      const u = JSON.parse(stored);
-      if (u.email !== email) return { error: 'Invalid email or password.' };
-      setUser(u);
-      return { user: u };
-    } catch {
-      return { error: 'Login failed. Please try again.' };
+      const { user, token } = await authAPI.signup({ email, password, businessName, industry, location });
+      localStorage.setItem('reviewiq_token', token);
+      setUser(user);
+      return { user };
+    } catch (err) {
+      return { error: err.message };
     }
   };
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('reviewiq_user');
+  const login = async ({ email, password }) => {
+    try {
+      const { user, token } = await authAPI.login({ email, password });
+      localStorage.setItem('reviewiq_token', token);
+      setUser(user);
+      return { user };
+    } catch (err) {
+      return { error: err.message };
+    }
   };
 
-  const updateUser = (updates) => {
-    const updated = { ...user, ...updates };
-    localStorage.setItem('reviewiq_user', JSON.stringify(updated));
-    setUser(updated);
+  const logout = async () => {
+    try {
+      await authAPI.logout();
+    } finally {
+      localStorage.removeItem('reviewiq_token');
+      setUser(null);
+    }
+  };
+
+  const updateUser = async (updates) => {
+    try {
+      const { user: updated } = await authAPI.update(updates);
+      setUser(prev => ({ ...prev, ...updated }));
+    } catch (err) {
+      console.error('Update failed:', err);
+    }
   };
 
   return (

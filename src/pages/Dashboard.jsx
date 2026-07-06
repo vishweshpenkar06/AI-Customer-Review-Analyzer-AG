@@ -13,15 +13,14 @@ const CustomTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
   return (
     <div style={{
-      background: 'rgba(10,12,22,0.8)', backdropFilter: 'blur(16px)',
-      border: '1px solid var(--border-light)', borderRadius: '12px',
-      padding: '12px 16px', fontSize: '0.85rem', boxShadow: '0 10px 30px rgba(0,0,0,0.5)',
-      color: 'white'
+      background: '#fff', border: '1px solid var(--border)',
+      borderRadius: 'var(--radius-md)', padding: '10px 14px',
+      fontSize: '0.8rem', boxShadow: 'var(--shadow-md)',
     }}>
-      <div style={{ marginBottom: '6px', color: 'var(--accent-cyan)', fontWeight: 600 }}>{label}</div>
+      {label && <div style={{ marginBottom: '4px', color: 'var(--text-tertiary)', fontWeight: 600 }}>{label}</div>}
       {payload.map((p, i) => (
         <div key={i} style={{ color: p.color || 'var(--text-secondary)' }}>
-          {p.name}: <strong style={{color: 'white'}}>{p.value}</strong>
+          {p.name}: <strong style={{ color: 'var(--text)' }}>{p.value}</strong>
         </div>
       ))}
     </div>
@@ -38,7 +37,6 @@ export default function Dashboard() {
   const heatmapData = getHeatmapData();
 
   useEffect(() => {
-    // Agent 2: Auto-generate recon briefing if missing and data exists
     if (stats?.total > 0 && !executiveBriefing && !loadingBrief && hasApiKey()) {
       setLoadingBrief(true);
       generateExecutiveBriefing(stats, reviews.slice(-5))
@@ -52,48 +50,44 @@ export default function Dashboard() {
     return (
       <div className="page-container stagger-1">
         <EmptyState
-          icon="✨"
-          title="System Offline: Awaiting Data"
-          description="The AI is waiting for your customer review data to begin its analysis and establish your Command Center."
+          icon={<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--teal)" strokeWidth="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>}
+          title="No data yet"
+          description="Upload your first reviews and the dashboard will come to life."
           action={() => navigate('/upload')}
-          actionLabel="Initialize Agent →"
+          actionLabel="Import reviews"
         />
       </div>
     );
   }
 
-  // Bento Box Layout configurations
   return (
-    <div className="page-container" style={{ padding: '0 60px 60px 60px' }}>
-      
-      {/* Dynamic Bento Grid */}
+    <div className="page-container" style={{ padding: '0 40px 40px' }}>
       <div className="bento-grid">
-        
-        {/* Module 1: Executive Recon (Large Top Left) */}
-        <div className="glass-panel hoverable stagger-1" style={{ gridColumn: 'span 8', padding: '32px' }}>
+
+        {/* Executive Summary */}
+        <div className="glass-panel hoverable stagger-1" style={{ gridColumn: 'span 8', padding: '28px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-            <h2 style={{ fontSize: '1rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '2px' }}>
-              <span style={{ color: 'var(--accent-cyan)', marginRight: '8px' }}>●</span>
-              Executive Recon
-            </h2>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.05)', padding: '4px 12px', borderRadius: '4px' }}>
-              AGENT V3.0 ONLINE
-            </div>
+            <h3 style={{ fontSize: '0.9rem', color: 'var(--text-tertiary)', fontWeight: 600 }}>
+              Executive Summary
+            </h3>
+            {hasApiKey() && (
+              <span className="badge badge-success" style={{ fontSize: '0.6rem' }}>AI Active</span>
+            )}
           </div>
-          
+
           {loadingBrief ? (
-            <div className="animate-pulse-glow" style={{ padding: '24px', background: 'rgba(99,102,241,0.05)', borderRadius: '12px', border: '1px solid var(--border-glow)' }}>
-              <p style={{ color: 'var(--accent-indigo)' }}>Synthesizing enterprise data stream...</p>
+            <div style={{ padding: '20px', background: 'var(--paper-sunken)', borderRadius: 'var(--radius-md)' }}>
+              <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>Generating summary...</p>
             </div>
           ) : (
             <div>
-              <p style={{ fontSize: '1.4rem', fontWeight: 300, lineHeight: 1.5, color: '#fff' }}>
-                {executiveBriefing || "API Key required for Executive Briefing generation."}
+              <p style={{ fontSize: '1.1rem', lineHeight: 1.6, color: 'var(--text)' }}>
+                {executiveBriefing || "Add your Gemini API key in Settings to enable AI-powered summaries."}
               </p>
               {stats.highRiskCount > 0 && (
-                <div style={{ marginTop: '20px', display: 'flex', gap: '12px' }}>
-                  <button className="btn btn-ai" onClick={() => navigate('/respond')}>
-                    Review {stats.highRiskCount} High-Risk Responses
+                <div style={{ marginTop: '16px' }}>
+                  <button className="btn btn-secondary btn-sm" onClick={() => navigate('/respond')}>
+                    Review {stats.highRiskCount} critical {stats.highRiskCount === 1 ? 'review' : 'reviews'}
                   </button>
                 </div>
               )}
@@ -101,80 +95,83 @@ export default function Dashboard() {
           )}
         </div>
 
-        {/* Module 2: Predictive Risk Radar (Top Right) */}
-        <div className="glass-panel hoverable stagger-2" style={{ gridColumn: 'span 4', padding: '32px', display: 'flex', flexDirection: 'column' }}>
-          <h2 style={{ fontSize: '1rem', color: 'var(--danger)', textTransform: 'uppercase', letterSpacing: '2px', marginBottom: 'auto' }}>
-            ▧ Churn Radar
-          </h2>
-          <div style={{ textAlign: 'center', margin: '24px 0' }}>
-            <div style={{ fontSize: '4rem', fontWeight: 900, lineHeight: 1, color: stats.highRiskCount > 0 ? 'var(--danger)' : 'var(--success)', textShadow: stats.highRiskCount > 0 ? '0 0 40px rgba(244,63,94,0.4)' : '0 0 40px rgba(16,185,129,0.4)' }}>
-              {stats.highRiskCount}
-            </div>
-            <div style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '0.9rem' }}>
-              Critical Profiles Detected
-            </div>
+        {/* Risk Card */}
+        <div className="glass-panel hoverable stagger-2" style={{ gridColumn: 'span 4', padding: '28px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '12px' }}>
+            Critical Reviews
           </div>
-          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center', background: 'rgba(0,0,0,0.3)', padding: '12px', borderRadius: '8px' }}>
-            {stats.highRiskCount > 0 
-              ? "Immediate intervention recommended to prevent revenue loss."
-              : "No high-velocity negative profiles detected in the current cohort."}
+          <div style={{
+            fontSize: '3rem', fontWeight: 700, lineHeight: 1,
+            color: stats.highRiskCount > 0 ? 'var(--rose)' : 'var(--teal)',
+            fontFamily: "'Fraunces', serif",
+          }}>
+            {stats.highRiskCount}
+          </div>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', marginTop: '8px' }}>
+            {stats.highRiskCount > 0 ? 'Need immediate attention' : 'All clear'}
           </div>
         </div>
 
-        {/* Module 3: Key Metrics (Middle Row Span) */}
-        <div className="glass-panel hoverable stagger-3" style={{ gridColumn: 'span 12', padding: '24px', display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
+        {/* Key Metrics */}
+        <div className="glass-panel stagger-3" style={{ gridColumn: 'span 12', padding: '20px 28px', display: 'flex', justifyContent: 'space-around', alignItems: 'center' }}>
           {[
-            { label: 'Global Sentiment', val: `${stats.avgScore}/100`, color: 'var(--accent-cyan)' },
-            { label: 'Volume Processed', val: stats.total, color: 'var(--text-primary)' },
-            { label: 'Positive Ratio', val: `${Math.round((stats.positive/stats.total)*100)}%`, color: 'var(--success)' },
-            { label: 'Avg Rating', val: stats.avgRating ? `${stats.avgRating.toFixed(1)} ★` : '—', color: 'var(--warning)' },
+            { label: 'Sentiment Score', val: stats.avgScore, color: 'var(--teal)', suffix: '/100' },
+            { label: 'Total Reviews', val: stats.total, color: 'var(--text)' },
+            { label: 'Positive', val: `${Math.round((stats.positive / stats.total) * 100)}%`, color: 'var(--teal)' },
+            { label: 'Avg Rating', val: stats.avgRating ? `${stats.avgRating.toFixed(1)} ★` : '—', color: 'var(--amber)' },
           ].map((m, i) => (
-             <div key={i} style={{ textAlign: 'center' }}>
-               <div style={{ fontSize: '2.5rem', fontWeight: 900, color: m.color, letterSpacing: '-0.02em', textShadow: `0 0 20px ${m.color}40` }}>{m.val}</div>
-               <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px' }}>{m.label}</div>
-             </div>
+            <div key={i} style={{ textAlign: 'center' }}>
+              <div style={{
+                fontSize: '1.8rem', fontWeight: 700, color: m.color,
+                fontFamily: "'Fraunces', serif", letterSpacing: '-0.02em',
+              }}>
+                {m.val}{m.suffix || ''}
+              </div>
+              <div style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginTop: '4px' }}>
+                {m.label}
+              </div>
+            </div>
           ))}
         </div>
 
-        {/* Module 4: Sentiment Heatmap Velocity */}
-        <div className="glass-panel hoverable stagger-4" style={{ gridColumn: 'span 8', padding: '32px' }}>
-          <h2 style={{ fontSize: '1rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '2px', marginBottom: '24px' }}>
-            <span style={{ color: 'var(--accent-purple)', marginRight: '8px' }}>∿</span>
-            Sentiment Velocity (Area)
-          </h2>
-          <div style={{ height: '240px' }}>
+        {/* Sentiment Chart */}
+        <div className="glass-panel hoverable stagger-4" style={{ gridColumn: 'span 8', padding: '24px' }}>
+          <h3 style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)', fontWeight: 600, marginBottom: '20px' }}>
+            Sentiment Over Time
+          </h3>
+          <div style={{ height: '200px' }}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={heatmapData}>
                 <defs>
                   <linearGradient id="colorScore" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0}/>
+                    <stop offset="5%" stopColor="#0d9488" stopOpacity={0.15}/>
+                    <stop offset="95%" stopColor="#0d9488" stopOpacity={0}/>
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{fill: '#64748B', fontSize: 12}} dy={10}/>
-                <YAxis domain={[0,100]} axisLine={false} tickLine={false} tick={{fill: '#64748B', fontSize: 12}} dx={-10}/>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 11}} dy={8}/>
+                <YAxis domain={[0,100]} axisLine={false} tickLine={false} tick={{fill: '#9ca3af', fontSize: 11}} dx={-8}/>
                 <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="avgScore" stroke="#8B5CF6" strokeWidth={3} fillOpacity={1} fill="url(#colorScore)" activeDot={{ r: 6, fill: '#00F0FF', stroke: '#00F0FF', strokeWidth: 2, filter: 'drop-shadow(0 0 8px rgba(0,240,255,0.8))' }} />
+                <Area type="monotone" dataKey="avgScore" stroke="#0d9488" strokeWidth={2} fillOpacity={1} fill="url(#colorScore)" dot={{ fill: '#0d9488', r: 3 }} name="Score" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Module 5: Top extracted Themes */}
-        <div className="glass-panel hoverable stagger-4" style={{ gridColumn: 'span 4', padding: '32px' }}>
-           <h2 style={{ fontSize: '1rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '2px', marginBottom: '24px' }}>
-            Entity Extraction
-          </h2>
-          <div style={{ height: '240px' }}>
+        {/* Top Themes */}
+        <div className="glass-panel hoverable stagger-4" style={{ gridColumn: 'span 4', padding: '24px' }}>
+          <h3 style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)', fontWeight: 600, marginBottom: '20px' }}>
+            Top Themes
+          </h3>
+          <div style={{ height: '200px' }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stats.topThemes.slice(0,5)} layout="vertical" margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
+              <BarChart data={stats.topThemes.slice(0, 5)} layout="vertical" margin={{ left: 0, right: 0 }}>
                 <XAxis type="number" hide />
-                <YAxis dataKey="name" type="category" width={90} axisLine={false} tickLine={false} tick={{fill: '#FFFFFF', fontSize: 12}} />
-                <Tooltip cursor={{fill: 'rgba(255,255,255,0.05)'}} content={<CustomTooltip/>} />
+                <YAxis dataKey="name" type="category" width={85} axisLine={false} tickLine={false} tick={{fill: 'var(--text)', fontSize: 11}} />
+                <Tooltip cursor={{fill: 'rgba(0,0,0,0.02)'}} content={<CustomTooltip/>} />
                 <Bar dataKey="count" radius={[0, 4, 4, 0]}>
-                  {stats.topThemes.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={index === 0 ? 'var(--accent-cyan)' : 'var(--accent-indigo)'} />
+                  {stats.topThemes.slice(0, 5).map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={index === 0 ? '#0d9488' : '#d1d5db'} />
                   ))}
                 </Bar>
               </BarChart>

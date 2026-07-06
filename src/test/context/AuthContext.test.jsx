@@ -1,140 +1,148 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { AuthProvider, useAuth } from '../../context/AuthContext';
+
+// Mock the API module
+vi.mock('../../services/api', () => ({
+  authAPI: {
+    signup: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+    me: vi.fn(),
+    update: vi.fn(),
+    forgotPassword: vi.fn(),
+    resetPassword: vi.fn(),
+  },
+  reviewsAPI: {
+    list: vi.fn().mockResolvedValue({ reviews: [] }),
+    add: vi.fn(),
+    delete: vi.fn(),
+    deleteAll: vi.fn(),
+  },
+  analysesAPI: {
+    list: vi.fn().mockResolvedValue({ analyses: [] }),
+    add: vi.fn(),
+    bulkAdd: vi.fn(),
+  },
+  geminiAPI: {
+    analyze: vi.fn(),
+    briefing: vi.fn(),
+    draft: vi.fn(),
+    chat: vi.fn(),
+    custom: vi.fn(),
+    testKey: vi.fn(),
+  },
+}));
+
+import { authAPI } from '../../services/api';
 
 const wrapper = ({ children }) => <AuthProvider>{children}</AuthProvider>;
 
 describe('AuthContext', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.clearAllMocks();
   });
 
   it('starts with no user', () => {
+    authAPI.me.mockRejectedValue(new Error('Not authenticated'));
     const { result } = renderHook(() => useAuth(), { wrapper });
     expect(result.current.user).toBeNull();
-    expect(result.current.loading).toBe(false);
   });
 
-  it('signup creates a user', () => {
-    const { result } = renderHook(() => useAuth(), { wrapper });
-
-    act(() => {
-      result.current.signup({ email: 'test@example.com', password: '123456', businessName: 'Test Biz' });
-    });
-
-    expect(result.current.user).not.toBeNull();
-    expect(result.current.user.email).toBe('test@example.com');
-    expect(result.current.user.businessName).toBe('Test Biz');
-    expect(result.current.user.subscriptionTier).toBe('free');
-    expect(result.current.user.onboardingComplete).toBe(false);
-  });
-
-  it('login works with existing user', () => {
-    // Pre-populate localStorage (simulating existing account)
-    localStorage.setItem('reviewiq_user', JSON.stringify({
-      id: 'existing-id', email: 'test@example.com', businessName: 'Test Biz',
-      subscriptionTier: 'free', onboardingComplete: false,
-    }));
+  it('signup creates a user', async () => {
+    const mockUser = { id: '1', email: 'test@example.com', businessName: 'Test Biz' };
+    authAPI.signup.mockResolvedValue({ user: mockUser, token: 'mock-token' });
 
     const { result } = renderHook(() => useAuth(), { wrapper });
 
-    // On mount, user is restored from localStorage
-    expect(result.current.user).not.toBeNull();
-
-    // Logout
-    act(() => {
-      result.current.logout();
-    });
-    expect(result.current.user).toBeNull();
-
-    // Re-store the user in localStorage (simulating another user or page reload)
-    localStorage.setItem('reviewiq_user', JSON.stringify({
-      id: 'existing-id', email: 'test@example.com', businessName: 'Test Biz',
-      subscriptionTier: 'free', onboardingComplete: false,
-    }));
-
-    // Login
-    act(() => {
-      const loginResult = result.current.login({ email: 'test@example.com', password: '123456' });
-      expect(loginResult.user).toBeDefined();
+    await act(async () => {
+      await result.current.signup({ email: 'test@example.com', password: '123456', businessName: 'Test Biz' });
     });
 
-    expect(result.current.user).not.toBeNull();
-    expect(result.current.user.email).toBe('test@example.com');
+    expect(result.current.user).toEqual(mockUser);
+    expect(localStorage.getItem('reviewiq_token')).toBe('mock-token');
   });
 
-  it('login fails with wrong email', () => {
+  it('login works with existing user', async () => {
+    const mockUser = { id: '1', email: 'test@example.com', businessName: 'Test Biz' };
+    authAPI.login.mockResolvedValue({ user: mockUser, token: 'mock-token' });
+
     const { result } = renderHook(() => useAuth(), { wrapper });
 
-    act(() => {
-      result.current.signup({ email: 'test@example.com', password: '123456' });
+    await act(async () => {
+      await result.current.login({ email: 'test@example.com', password: '123456' });
     });
 
-    act(() => {
-      result.current.logout();
-    });
-
-    const loginResult = result.current.login({ email: 'wrong@example.com', password: '123456' });
-    expect(loginResult.error).toBeDefined();
+    expect(result.current.user).toEqual(mockUser);
   });
 
-  it('login fails with no account', () => {
-    const { result } = renderHook(() => useAuth(), { wrapper });
-    const loginResult = result.current.login({ email: 'nobody@example.com', password: '123456' });
-    expect(loginResult.error).toBeDefined();
-  });
+  it('login fails with wrong credentials', async () => {
+    authAPI.login.mockRejectedValue(new Error('Invalid email or password'));
 
-  it('logout clears user', () => {
     const { result } = renderHook(() => useAuth(), { wrapper });
 
-    act(() => {
-      result.current.signup({ email: 'test@example.com', password: '123456' });
+    let loginResult;
+    await act(async () => {
+      loginResult = await result.current.login({ email: 'wrong@example.com', password: '123456' });
     });
 
-    expect(result.current.user).not.toBeNull();
-
-    act(() => {
-      result.current.logout();
-    });
-
+    expect(loginResult.error).toBe('Invalid email or password');
     expect(result.current.user).toBeNull();
   });
 
-  it('updateUser modifies user data', () => {
+  it('logout clears user', async () => {
+    const mockUser = { id: '1', email: 'test@example.com' };
+    authAPI.login.mockResolvedValue({ user: mockUser, token: 'mock-token' });
+    authAPI.logout.mockResolvedValue({});
+
     const { result } = renderHook(() => useAuth(), { wrapper });
 
-    act(() => {
-      result.current.signup({ email: 'test@example.com', password: '123456', businessName: 'Old Name' });
+    await act(async () => {
+      await result.current.login({ email: 'test@example.com', password: '123456' });
     });
 
-    act(() => {
-      result.current.updateUser({ businessName: 'New Name', industry: 'Restaurant' });
+    expect(result.current.user).toEqual(mockUser);
+
+    await act(async () => {
+      await result.current.logout();
+    });
+
+    expect(result.current.user).toBeNull();
+    expect(localStorage.getItem('reviewiq_token')).toBeNull();
+  });
+
+  it('updateUser modifies user data', async () => {
+    const mockUser = { id: '1', email: 'test@example.com', businessName: 'Old Name' };
+    const updatedUser = { id: '1', email: 'test@example.com', businessName: 'New Name', industry: 'Restaurant' };
+    
+    authAPI.login.mockResolvedValue({ user: mockUser, token: 'mock-token' });
+    authAPI.update.mockResolvedValue({ user: updatedUser });
+
+    const { result } = renderHook(() => useAuth(), { wrapper });
+
+    await act(async () => {
+      await result.current.login({ email: 'test@example.com', password: '123456' });
+    });
+
+    await act(async () => {
+      await result.current.updateUser({ businessName: 'New Name', industry: 'Restaurant' });
     });
 
     expect(result.current.user.businessName).toBe('New Name');
-    expect(result.current.user.industry).toBe('Restaurant');
   });
 
-  it('persists user to localStorage', () => {
+  it('restores user from token on mount', async () => {
+    const mockUser = { id: '1', email: 'stored@example.com', businessName: 'Stored Biz' };
+    localStorage.setItem('reviewiq_token', 'existing-token');
+    authAPI.me.mockResolvedValue({ user: mockUser });
+
     const { result } = renderHook(() => useAuth(), { wrapper });
 
-    act(() => {
-      result.current.signup({ email: 'test@example.com', password: '123456', businessName: 'Persist Test' });
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
     });
 
-    const stored = JSON.parse(localStorage.getItem('reviewiq_user'));
-    expect(stored).not.toBeNull();
-    expect(stored.businessName).toBe('Persist Test');
-  });
-
-  it('restores user from localStorage on mount', () => {
-    localStorage.setItem('reviewiq_user', JSON.stringify({
-      id: 'test-id', email: 'stored@example.com', businessName: 'Stored Biz',
-      subscriptionTier: 'pro', onboardingComplete: true,
-    }));
-
-    const { result } = renderHook(() => useAuth(), { wrapper });
-    expect(result.current.user).not.toBeNull();
-    expect(result.current.user.email).toBe('stored@example.com');
+    expect(result.current.user).toEqual(mockUser);
   });
 });

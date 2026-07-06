@@ -56,8 +56,7 @@ export default function Onboarding() {
     <div style={{
       minHeight: '100vh', display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center',
-      background: 'var(--bg-base)', padding: '24px',
-      backgroundImage: 'radial-gradient(ellipse at 50% 0%, rgba(99,102,241,0.15) 0%, transparent 60%)',
+      background: '#faf9f7', padding: '24px',
     }}>
       {/* Progress bar */}
       <div style={{ width: '100%', maxWidth: '520px', marginBottom: '32px' }}>
@@ -66,13 +65,13 @@ export default function Onboarding() {
             <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', flex: 1 }}>
               <div style={{
                 width: '36px', height: '36px', borderRadius: '50%',
-                background: i <= step ? 'var(--gradient-accent)' : 'var(--bg-elevated)',
-                border: `2px solid ${i <= step ? 'transparent' : 'var(--border)'}`,
+                background: i <= step ? 'var(--teal)' : 'var(--paper-sunken)',
+                border: `2px solid ${i <= step ? 'var(--teal)' : 'var(--border)'}`,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1rem', transition: 'all 0.4s ease',
-                boxShadow: i === step ? '0 0 16px rgba(99,102,241,0.5)' : 'none',
+                fontSize: '1rem', transition: 'all 0.3s ease',
+                color: i <= step ? 'white' : 'var(--text-tertiary)',
               }}>{s.icon}</div>
-              <span style={{ fontSize: '0.65rem', color: i === step ? 'var(--accent-light)' : 'var(--text-muted)', fontWeight: i === step ? 600 : 400 }}>
+              <span style={{ fontSize: '0.65rem', color: i === step ? 'var(--teal)' : 'var(--text-tertiary)', fontWeight: i === step ? 600 : 400 }}>
                 {s.label}
               </span>
             </div>
@@ -80,7 +79,7 @@ export default function Onboarding() {
         </div>
         <div style={{ height: '3px', background: 'var(--border)', borderRadius: '99px', overflow: 'hidden' }}>
           <div style={{
-            height: '100%', background: 'var(--gradient-accent)',
+            height: '100%',             background: 'var(--teal)',
             width: `${(step / (steps.length - 1)) * 100}%`,
             transition: 'width 0.5s ease',
           }}/>

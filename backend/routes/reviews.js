@@ -1,0 +1,124 @@
+import { Router } from 'express';
+import { pool } from '../db.js';
+import { authenticate } from './auth.js';
+
+const router = Router();
+
+// Get user's business ID
+async function getBusinessId(userId) {
+  const result = await pool.query(
+    'SELECT business_id FROM business_members WHERE user_id = $1 LIMIT 1',
+    [userId]
+  );
+  return result.rows[0]?.business_id;
+}
+
+// Get all reviews for user's business
+router.get('/', authenticate, async (req, res) => {
+  try {
+    const businessId = await getBusinessId(req.userId);
+    if (!businessId) return res.status(400).json({ error: 'No business found' });
+
+    const result = await pool.query(
+      `SELECT id, raw_text, source, author_name, star_rating, review_date, created_at
+       FROM reviews WHERE business_id = $1
+       ORDER BY created_at DESC`,
+      [businessId]
+    );
+
+    // Map to frontend format
+    const reviews = result.rows.map(r => ({
+      id: r.id,
+      rawText: r.raw_text,
+      source: r.source,
+      authorName: r.author_name,
+      starRating: r.star_rating,
+      reviewDate: r.review_date,
+      createdAt: r.created_at
+    }));
+
+    res.json({ reviews });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch reviews' });
+  }
+});
+
+// Add reviews (bulk)
+router.post('/', authenticate, async (req, res) => {
+  try {
+    const businessId = await getBusinessId(req.userId);
+    if (!businessId) return res.status(400).json({ error: 'No business found' });
+
+    const { reviews } = req.body;
+    if (!Array.isArray(reviews) || reviews.length === 0) {
+      return res.status(400).json({ error: 'Reviews array is required' });
+    }
+
+    const values = [];
+    const placeholders = [];
+    
+    reviews.forEach((r, i) => {
+      const idx = i * 6;
+      placeholders.push(`($${idx+1}, $${idx+2}, $${idx+3}, $${idx+4}, $${idx+5}, $${idx+6})`);
+      values.push(
+        businessId,
+        r.rawText || r.raw_text || '',
+        r.source || 'manual',
+        r.authorName || r.author_name || null,
+        r.starRating || r.star_rating || null,
+        r.reviewDate || r.review_date || new Date().toISOString().split('T')[0]
+      );
+    });
+
+    const result = await pool.query(
+      `INSERT INTO reviews (business_id, raw_text, source, author_name, star_rating, review_date)
+       VALUES ${placeholders.join(', ')}
+       RETURNING id, raw_text, source, author_name, star_rating, review_date, created_at`,
+      values
+    );
+
+    const inserted = result.rows.map(r => ({
+      id: r.id,
+      rawText: r.raw_text,
+      source: r.source,
+      authorName: r.author_name,
+      starRating: r.star_rating,
+      reviewDate: r.review_date,
+      createdAt: r.created_at
+    }));
+
+    res.json({ reviews: inserted });
+  } catch (err) {
+    console.error('Add reviews error:', err);
+    res.status(500).json({ error: 'Failed to add reviews' });
+  }
+});
+
+// Delete a review
+router.delete('/:id', authenticate, async (req, res) => {
+  try {
+    const businessId = await getBusinessId(req.userId);
+    await pool.query(
+      'DELETE FROM reviews WHERE id = $1 AND business_id = $2',
+      [req.params.id, businessId]
+    );
+    res.json({ message: 'Deleted' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete review' });
+  }
+});
+
+// Delete all reviews for business
+router.delete('/', authenticate, async (req, res) => {
+  try {
+    const businessId = await getBusinessId(req.userId);
+    await pool.query('DELETE FROM reviews WHERE business_id = $1', [businessId]);
+    await pool.query('DELETE FROM ai_analyses WHERE business_id = $1', [businessId]);
+    await pool.query('DELETE FROM responses WHERE business_id = $1', [businessId]);
+    res.json({ message: 'All data deleted' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete data' });
+  }
+});
+
+export default router;

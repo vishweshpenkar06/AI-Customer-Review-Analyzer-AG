@@ -1,48 +1,54 @@
-// V3 Enterprise Context for ReviewIQ
+// Updated ReviewContext with API integration
 import { createContext, useContext, useState, useEffect } from 'react';
+import { reviewsAPI, analysesAPI } from '../services/api';
+import { useAuth } from './AuthContext';
 
 const ReviewContext = createContext();
 
 export function ReviewProvider({ children }) {
-  // Core Data
-  const [reviews, setReviews] = useState(() => JSON.parse(localStorage.getItem('v3_reviews')) || []);
-  const [analyses, setAnalyses] = useState(() => JSON.parse(localStorage.getItem('v3_analyses')) || []);
-  const [responses, setResponses] = useState(() => JSON.parse(localStorage.getItem('v3_responses')) || []);
+  const { user } = useAuth();
   
-  // V3 Features Data
-  const [chatHistory, setChatHistory] = useState(() => JSON.parse(localStorage.getItem('v3_chatHistory')) || []);
-  const [draftQueue, setDraftQueue] = useState(() => JSON.parse(localStorage.getItem('v3_draftQueue')) || []);
-
-  // System State
+  const [reviews, setReviews] = useState([]);
+  const [analyses, setAnalyses] = useState([]);
+  const [responses, setResponses] = useState([]);
+  const [chatHistory, setChatHistory] = useState([]);
+  const [draftQueue, setDraftQueue] = useState([]);
+  
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analyzeProgress, setAnalyzeProgress] = useState({ current: 0, total: 0 });
-  const [executiveBriefing, setExecutiveBriefing] = useState(() => localStorage.getItem('v3_execBrief') || '');
+  const [executiveBriefing, setExecutiveBriefing] = useState('');
   const [isDrafting, setIsDrafting] = useState(false);
 
-  // Persistence
-  useEffect(() => localStorage.setItem('v3_reviews', JSON.stringify(reviews)), [reviews]);
-  useEffect(() => localStorage.setItem('v3_analyses', JSON.stringify(analyses)), [analyses]);
-  useEffect(() => localStorage.setItem('v3_responses', JSON.stringify(responses)), [responses]);
-  useEffect(() => localStorage.setItem('v3_chatHistory', JSON.stringify(chatHistory)), [chatHistory]);
-  useEffect(() => localStorage.setItem('v3_draftQueue', JSON.stringify(draftQueue)), [draftQueue]);
-  useEffect(() => localStorage.setItem('v3_execBrief', executiveBriefing), [executiveBriefing]);
+  useEffect(() => {
+    if (!user) return;
+    
+    async function loadData() {
+      try {
+        const [reviewsRes, analysesRes] = await Promise.all([
+          reviewsAPI.list(),
+          analysesAPI.list()
+        ]);
+        setReviews(reviewsRes.reviews || []);
+        setAnalyses(analysesRes.analyses || []);
+      } catch (err) {
+        console.error('Failed to load data:', err);
+      }
+    }
+    
+    loadData();
+  }, [user]);
 
-  // Core Methods
-  const addReviews = (newReviews) => {
-    const reviewsWithDates = newReviews.map(r => ({
-      ...r,
-      id: r.id || crypto.randomUUID(),
-      reviewDate: r.reviewDate || new Date().toISOString().split('T')[0],
-      createdAt: Date.now()
-    }));
-    setReviews(prev => [...prev, ...reviewsWithDates]);
-    return reviewsWithDates;
+  const addReviews = async (newReviews) => {
+    const { reviews: added } = await reviewsAPI.add(newReviews);
+    setReviews(prev => [...prev, ...added]);
+    return added;
   };
 
-  const addAnalysis = (analysis) => {
+  const addAnalysis = async (analysis) => {
+    const { analysis: saved } = await analysesAPI.add(analysis);
     setAnalyses(prev => {
-      const filtered = prev.filter(a => a.reviewId !== analysis.reviewId);
-      return [...filtered, analysis];
+      const filtered = prev.filter(a => a.reviewId !== saved.reviewId);
+      return [...filtered, saved];
     });
   };
 
@@ -55,9 +61,7 @@ export function ReviewProvider({ children }) {
   };
 
   const resolveDraft = (draftId, action) => {
-    // action: 'approve' or 'reject'
     setDraftQueue(prev => prev.filter(d => d.id !== draftId));
-    // If approved, could automatically move to `responses`
   };
 
   const addChatMessage = (role, text) => {
@@ -66,13 +70,16 @@ export function ReviewProvider({ children }) {
 
   const clearChatHistory = () => setChatHistory([]);
 
-  const deleteAllData = () => {
-    setReviews([]); setAnalyses([]); setResponses([]);
-    setChatHistory([]); setDraftQueue([]); setExecutiveBriefing('');
-    localStorage.clear();
+  const deleteAllData = async () => {
+    await reviewsAPI.deleteAll();
+    setReviews([]);
+    setAnalyses([]);
+    setResponses([]);
+    setChatHistory([]);
+    setDraftQueue([]);
+    setExecutiveBriefing('');
   };
 
-  // Complex Derived Selectors (V3 Analytics)
   const getStats = () => {
     if (!reviews.length) return null;
     const scoredIds = analyses.map(a => a.reviewId);
@@ -84,13 +91,11 @@ export function ReviewProvider({ children }) {
     const themeCounts = {};
     const riskProfiles = [];
 
-    // Map through analyses
     analyses.forEach(a => {
       totalScore += (a.sentimentScore || 50);
       if (a.sentimentLabel === 'positive') pos++;
       else if (a.sentimentLabel === 'negative') {
         neg++;
-        // Identify high risk (low score + strong negative emotions)
         if (a.sentimentScore < 30) riskProfiles.push(a.reviewId);
       }
       else neu++;
@@ -103,7 +108,7 @@ export function ReviewProvider({ children }) {
     const topThemes = Object.entries(themeCounts)
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count)
-      .slice(0, 10); // get top 10
+      .slice(0, 10);
 
     const ratingsStr = validReviews.filter(r => r.starRating).map(r => r.starRating);
     const avgRating = ratingsStr.length ? ratingsStr.reduce((a,b)=>a+b,0)/ratingsStr.length : null;
@@ -120,7 +125,6 @@ export function ReviewProvider({ children }) {
   };
 
   const getHeatmapData = () => {
-    // Groups sentiment by Day of Week for charting
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const map = { Sun: [], Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [] };
     
@@ -143,7 +147,6 @@ export function ReviewProvider({ children }) {
   };
 
   const getTrendData = () => {
-    // Groups sentiment by date for time-series charting
     const dateMap = {};
 
     analyses.forEach(a => {

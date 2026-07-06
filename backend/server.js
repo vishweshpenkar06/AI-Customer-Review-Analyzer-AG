@@ -1,0 +1,126 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
+import { pool } from './db.js';
+import { logger, errorLogger } from './middleware/logger.js';
+import authRoutes from './routes/auth.js';
+import reviewRoutes from './routes/reviews.js';
+import analysisRoutes from './routes/analyses.js';
+import geminiRoutes from './routes/gemini.js';
+import businessRoutes from './routes/businesses.js';
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+// Security middleware
+app.use(helmet());
+app.use(cors({
+  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  credentials: true
+}));
+app.use(cookieParser());
+app.use(express.json({ limit: '10mb' }));
+
+// Request logging
+app.use(logger);
+
+// General rate limiting: 100 requests per 15 minutes
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later' },
+});
+app.use('/api/', generalLimiter);
+
+// Stricter rate limiting for auth: 20 requests per 15 minutes
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many auth attempts, please try again later' },
+});
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/signup', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+
+// Strictest rate limiting for Gemini proxy: 30 requests per hour (cost control)
+const geminiLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'AI request limit reached. Please try again later.' },
+});
+app.use('/api/gemini', geminiLimiter);
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/analyses', analysisRoutes);
+app.use('/api/gemini', geminiRoutes);
+app.use('/api/businesses', businessRoutes);
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+  });
+});
+
+// Error logging middleware
+app.use(errorLogger);
+
+// Error handling middleware
+app.use((err, req, res, next) => {
+  const statusCode = err.statusCode || 500;
+  res.status(statusCode).json({
+    error: process.env.NODE_ENV === 'production'
+      ? 'Internal server error'
+      : err.message || 'Something went wrong!',
+  });
+});
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
+// Start server
+async function start() {
+  try {
+    await pool.query('SELECT NOW()');
+    console.log(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: 'info',
+      message: 'Database connected',
+    }));
+    
+    app.listen(PORT, () => {
+      console.log(JSON.stringify({
+        timestamp: new Date().toISOString(),
+        level: 'info',
+        message: 'Server started',
+        port: PORT,
+        env: process.env.NODE_ENV || 'development',
+      }));
+    });
+  } catch (err) {
+    console.error(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: 'error',
+      message: 'Failed to start server',
+      error: err.message,
+    }));
+    process.exit(1);
+  }
+}
+
+start();

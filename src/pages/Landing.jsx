@@ -1,209 +1,254 @@
 import { Link } from 'react-router-dom';
 
 const features = [
-  { icon: '🧠', title: 'AI Sentiment Analysis', desc: 'Classify every review as positive, neutral, or negative with confidence scores.' },
-  { icon: '🎯', title: 'Theme Extraction', desc: 'Discover what topics — staff, food, parking, service — customers mention most.' },
-  { icon: '💬', title: 'AI Response Generator', desc: 'Get intelligent, tone-matched responses to every review in one click.' },
-  { icon: '📈', title: 'Trend Analysis', desc: 'Spot patterns over time with 6+ interactive charts including sentiment, ratings, and emotions.' },
-  { icon: '🔬', title: 'Custom Analysis Templates', desc: 'Define domain-specific analysis prompts for delivery speed, quality, hygiene, and more.' },
-  { icon: '📋', title: 'Exportable Reports', desc: 'Download polished PDF briefings or CSV exports to share with your team.' },
-  { icon: '⚡', title: 'Command Palette', desc: 'Navigate instantly with Cmd+K — search pages, run actions, and control the app.' },
-  { icon: '🧠', title: 'AI Oracle Chat', desc: 'Ask natural language questions about your review data and get AI-powered insights.' },
-  { icon: '🛡', title: 'Resilient AI Pipeline', desc: 'Automatic retries, response caching, and token tracking keep analysis reliable.' },
+  { title: 'Sentiment Analysis', desc: 'Every review scored and classified — positive, neutral, or negative — with confidence ratings.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg> },
+  { title: 'Theme Extraction', desc: 'Automatically identifies what customers talk about — food, service, wait time, parking.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg> },
+  { title: 'AI Responses', desc: 'Draft professional responses in any tone — apologetic, friendly, grateful — in seconds.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> },
+  { title: 'Trend Tracking', desc: 'See how sentiment shifts over days, weeks, months. Spot problems before they escalate.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> },
+  { title: 'Custom Analysis', desc: 'Build your own analysis templates — focus on delivery speed, hygiene, or whatever matters to you.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> },
+  { title: 'PDF Reports', desc: 'One-click executive briefings. Share with your team or investors in minutes.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> },
 ];
 
 const tiers = [
   {
     name: 'Free', price: '$0', period: '/month',
-    tagline: 'Perfect to get started',
+    tagline: 'Get started, no strings attached',
     features: ['50 reviews/month', '5 AI responses', 'Sentiment analysis', 'Theme extraction', 'Basic dashboard'],
-    cta: 'Get started free', href: '/signup', highlight: false,
+    cta: 'Start free', href: '/signup', highlight: false,
   },
   {
     name: 'Pro', price: '$19', period: '/month',
-    tagline: 'For serious business owners',
+    tagline: 'For businesses that take feedback seriously',
     features: ['Unlimited reviews', 'Unlimited AI responses', 'Full trend analysis', 'PDF reports', 'Email digests', 'Priority support'],
     cta: 'Start Pro trial', href: '/signup', highlight: true, badge: 'Most Popular',
   },
   {
     name: 'Business', price: '$49', period: '/month',
-    tagline: 'Scale across locations',
+    tagline: 'Scale across your entire organization',
     features: ['Everything in Pro', 'Platform integrations', 'Multi-location', 'Team access', 'Custom alerts'],
     cta: 'Contact us', href: '/signup', highlight: false, badge: 'Coming soon',
   },
 ];
 
+const testimonials = [
+  { text: 'We caught a food quality issue three days before it would have gone viral. Saved us thousands.', author: 'Sarah K.', role: 'Restaurant Owner' },
+  { text: 'The AI responses save me an hour every day. And they sound better than what I used to write.', author: 'Marcus T.', role: 'Hotel Manager' },
+  { text: 'Finally, a tool that makes sense of all those reviews instead of just counting stars.', author: 'Priya M.', role: 'E-commerce Director' },
+];
+
 export default function Landing() {
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-base)' }}>
-      {/* Navbar */}
+    <div style={{ minHeight: '100vh', background: '#faf9f7' }}>
+      {/* Nav */}
       <nav style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '16px 48px', borderBottom: '1px solid var(--border)',
+        padding: '16px 40px', borderBottom: '1px solid var(--border)',
         position: 'sticky', top: 0, zIndex: 100,
-        background: 'rgba(10,15,30,0.9)', backdropFilter: 'blur(12px)',
+        background: 'rgba(250,249,247,0.9)', backdropFilter: 'blur(8px)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{
-            width: '34px', height: '34px', borderRadius: '10px',
-            background: 'var(--gradient-accent)',
+            width: '30px', height: '30px', borderRadius: '7px',
+            background: 'var(--teal)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontWeight: 800, color: 'white', fontSize: '0.85rem',
-          }}>IQ</div>
-          <span style={{ fontWeight: 800, fontSize: '1.1rem' }}>ReviewIQ</span>
+            fontWeight: 700, color: 'white', fontSize: '0.75rem',
+          }}>RQ</div>
+          <span style={{ fontWeight: 700, fontSize: '1rem', letterSpacing: '-0.02em' }}>ReviewIQ</span>
         </div>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
           <Link to="/login" className="btn btn-ghost btn-sm">Sign in</Link>
-          <Link to="/signup" className="btn btn-primary btn-sm">Get started free →</Link>
+          <Link to="/signup" className="btn btn-primary btn-sm">Get started free</Link>
         </div>
       </nav>
 
       {/* Hero */}
       <section style={{
-        minHeight: '92vh', display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center',
-        padding: '80px 24px 60px', textAlign: 'center',
-        backgroundImage: `
-          radial-gradient(ellipse at 50% 0%, rgba(99,102,241,0.18) 0%, transparent 55%),
-          radial-gradient(ellipse at 80% 80%, rgba(139,92,246,0.1) 0%, transparent 45%)`,
+        padding: '100px 40px 80px', textAlign: 'center',
+        maxWidth: '720px', margin: '0 auto',
       }}>
         <div style={{
           display: 'inline-flex', alignItems: 'center', gap: '6px',
-          padding: '6px 14px', borderRadius: '99px',
-          background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.25)',
-          fontSize: '0.8rem', color: 'var(--accent-light)', fontWeight: 600,
-          marginBottom: '24px', animation: 'fadeIn 0.5s ease',
+          padding: '5px 12px', borderRadius: 'var(--radius-pill)',
+          background: 'var(--teal-bg)', border: '1px solid rgba(13,148,136,0.15)',
+          fontSize: '0.75rem', color: 'var(--teal)', fontWeight: 600,
+          marginBottom: '24px',
         }}>
-          ✨ AI-Powered · Free to start
+          <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--teal)' }}/>
+          AI-powered review intelligence
         </div>
 
         <h1 style={{
-          fontSize: 'clamp(2.5rem, 6vw, 4.5rem)', fontWeight: 900,
-          lineHeight: 1.1, marginBottom: '24px',
-          animation: 'fadeIn 0.6s ease 0.1s both',
-          maxWidth: '800px',
+          fontSize: 'clamp(2rem, 5vw, 3.25rem)', fontWeight: 700,
+          lineHeight: 1.15, marginBottom: '20px', letterSpacing: '-0.03em',
         }}>
-          Turn customer reviews into{' '}
-          <span className="gradient-text">business intelligence</span>
+          Stop guessing what your customers think
         </h1>
 
         <p style={{
-          fontSize: 'clamp(1rem, 2vw, 1.25rem)', color: 'var(--text-secondary)',
-          maxWidth: '580px', marginBottom: '40px', lineHeight: 1.7,
-          animation: 'fadeIn 0.6s ease 0.2s both',
+          fontSize: '1.1rem', color: 'var(--text-secondary)',
+          maxWidth: '520px', marginBottom: '32px', lineHeight: 1.7,
         }}>
-          Analyze sentiment, extract insights, spot trends, and generate AI responses — in seconds. No data analyst needed.
+          ReviewIQ reads your customer reviews, understands the sentiment, extracts the themes,
+          and tells you exactly what to do about it.
         </p>
 
-        <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap', animation: 'fadeIn 0.6s ease 0.3s both' }}>
+        <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
           <Link to="/signup" className="btn btn-primary btn-xl">
-            Analyze my reviews free →
+            Analyze my reviews free
           </Link>
           <Link to="/login" className="btn btn-secondary btn-xl">Sign in</Link>
         </div>
 
-        <p style={{ marginTop: '16px', fontSize: '0.8rem', color: 'var(--text-muted)', animation: 'fadeIn 0.6s ease 0.4s both' }}>
-          No credit card · 50 reviews free/month · Cancel anytime
+        <p style={{ marginTop: '14px', fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
+          No credit card required. 50 reviews free every month.
         </p>
 
-        {/* Demo strip */}
+        {/* Review examples */}
         <div style={{
-          marginTop: '60px',display: 'flex', gap: '16px',
-          flexWrap: 'wrap', justifyContent: 'center', maxWidth: '900px',
-          animation: 'fadeIn 0.6s ease 0.5s both',
+          marginTop: '64px', display: 'flex', gap: '12px',
+          flexWrap: 'wrap', justifyContent: 'center',
         }}>
           {[
-            { stars: '⭐⭐☆☆☆', text: '"The wait time was ridiculous and the food was cold when it arrived..."', sentiment: 'negative' },
-            { stars: '⭐⭐⭐⭐⭐', text: '"Absolutely amazing experience! Best coffee in the city — staff are awesome!"', sentiment: 'positive' },
-            { stars: '⭐⭐⭐☆☆', text: '"Decent food but the service could be faster. Ambiance is nice though."', sentiment: 'neutral' },
+            { stars: 5, text: '"Absolutely love this place. Best pasta in the city."', sentiment: 'positive' },
+            { stars: 2, text: '"Waited 45 minutes for cold food. Manager didn\'t care."', sentiment: 'negative' },
+            { stars: 3, text: '"Decent food but slow service. Nice ambiance though."', sentiment: 'neutral' },
           ].map((r, i) => (
             <div key={i} className="card" style={{
-              padding: '16px', width: '260px', textAlign: 'left',
-              borderColor: r.sentiment === 'positive' ? 'rgba(16,185,129,0.3)' :
-                           r.sentiment === 'negative' ? 'rgba(244,63,94,0.3)' : 'rgba(245,158,11,0.3)',
+              padding: '16px', width: '240px', textAlign: 'left',
+              borderLeft: `3px solid ${r.sentiment === 'positive' ? 'var(--teal)' : r.sentiment === 'negative' ? 'var(--rose)' : 'var(--amber)'}`,
             }}>
-              <div style={{ marginBottom: '8px', fontSize: '0.85rem' }}>{r.stars}</div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '10px', lineHeight: 1.5 }}>{r.text}</p>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                <span className={`badge badge-${r.sentiment}`} style={{ fontSize: '0.65rem' }}>
-                  {r.sentiment === 'positive' ? '↑ Positive' : r.sentiment === 'negative' ? '↓ Negative' : '→ Neutral'}
-                </span>
-                <span className="badge badge-info" style={{ fontSize: '0.65rem' }}>AI Analyzed</span>
+              <div style={{ marginBottom: '8px', fontSize: '0.8rem', color: 'var(--amber)' }}>
+                {'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}
               </div>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '10px', lineHeight: 1.5 }}>{r.text}</p>
+              <span className={`badge badge-${r.sentiment}`} style={{ fontSize: '0.6rem' }}>
+                {r.sentiment}
+              </span>
             </div>
           ))}
         </div>
+      </section>
 
+      {/* How it works */}
+      <section style={{ padding: '80px 40px', borderTop: '1px solid var(--border)' }}>
+        <div style={{ textAlign: 'center', marginBottom: '48px' }}>
+          <h2 style={{ marginBottom: '10px' }}>How it works</h2>
+          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.95rem' }}>
+            Three steps from raw reviews to actionable insight.
+          </p>
+        </div>
         <div style={{
-          marginTop: '16px', display: 'flex', alignItems: 'center', gap: '6px',
-          color: 'var(--text-muted)', fontSize: '0.75rem',
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+          gap: '24px', maxWidth: '800px', margin: '0 auto',
         }}>
-          <span>↕</span> Powered by Google Gemini AI
+          {[
+            { step: '01', title: 'Upload your reviews', desc: 'Paste text, drop a CSV, or connect your Google Business profile.' },
+            { step: '02', title: 'AI analyzes everything', desc: 'Sentiment, themes, emotions, risk scores — all automated.' },
+            { step: '03', title: 'Take action', desc: 'Respond to critical reviews, track trends, share reports with your team.' },
+          ].map((s, i) => (
+            <div key={i} style={{ textAlign: 'center', padding: '24px' }}>
+              <div style={{
+                fontSize: '0.7rem', fontWeight: 700, color: 'var(--teal)',
+                letterSpacing: '0.1em', marginBottom: '12px',
+              }}>{s.step}</div>
+              <h3 style={{ marginBottom: '8px', fontSize: '1.1rem' }}>{s.title}</h3>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-tertiary)', lineHeight: 1.6 }}>{s.desc}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* Features */}
-      <section style={{ padding: '80px 48px', borderTop: '1px solid var(--border)' }}>
+      <section style={{ padding: '80px 40px', borderTop: '1px solid var(--border)', background: '#ffffff' }}>
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-          <h2 style={{ marginBottom: '12px' }}>Everything you need to understand your customers</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '1rem', maxWidth: '480px', margin: '0 auto' }}>
-            Stop guessing. Start knowing. ReviewIQ gives you the tools to turn feedback into action.
+          <h2 style={{ marginBottom: '10px' }}>Everything you need</h2>
+          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.95rem' }}>
+            Tools that turn feedback into your competitive advantage.
           </p>
         </div>
         <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '20px', maxWidth: '1000px', margin: '0 auto',
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gap: '16px', maxWidth: '960px', margin: '0 auto',
         }}>
           {features.map((f, i) => (
             <div key={i} className="card" style={{ padding: '24px' }}>
               <div style={{
-                fontSize: '2rem', marginBottom: '12px',
-                background: 'var(--gradient-accent)', borderRadius: '12px',
-                width: '52px', height: '52px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                color: 'var(--teal)', marginBottom: '14px',
+                opacity: 0.8,
               }}>{f.icon}</div>
-              <h3 style={{ marginBottom: '8px', fontSize: '1rem' }}>{f.title}</h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>{f.desc}</p>
+              <h3 style={{ marginBottom: '6px', fontSize: '1rem' }}>{f.title}</h3>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)', lineHeight: 1.6 }}>{f.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section style={{ padding: '80px 40px', borderTop: '1px solid var(--border)' }}>
+        <div style={{ textAlign: 'center', marginBottom: '48px' }}>
+          <h2 style={{ marginBottom: '10px' }}>What people say</h2>
+        </div>
+        <div style={{
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+          gap: '16px', maxWidth: '900px', margin: '0 auto',
+        }}>
+          {testimonials.map((t, i) => (
+            <div key={i} className="card" style={{ padding: '24px' }}>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: '16px', fontStyle: 'italic' }}>
+                "{t.text}"
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div style={{
+                  width: '32px', height: '32px', borderRadius: '8px',
+                  background: 'var(--paper-sunken)', display: 'flex',
+                  alignItems: 'center', justifyContent: 'center',
+                  fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-tertiary)',
+                }}>{t.author.charAt(0)}</div>
+                <div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text)' }}>{t.author}</div>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>{t.role}</div>
+                </div>
+              </div>
             </div>
           ))}
         </div>
       </section>
 
       {/* Pricing */}
-      <section style={{ padding: '80px 48px', borderTop: '1px solid var(--border)', background: 'var(--bg-surface)' }}>
+      <section style={{ padding: '80px 40px', borderTop: '1px solid var(--border)', background: '#ffffff' }}>
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-          <h2 style={{ marginBottom: '12px' }}>Simple, transparent pricing</h2>
-          <p style={{ color: 'var(--text-muted)' }}>Start free. Upgrade when you're ready.</p>
+          <h2 style={{ marginBottom: '10px' }}>Simple pricing</h2>
+          <p style={{ color: 'var(--text-tertiary)' }}>Start free. Upgrade when you need to.</p>
         </div>
         <div style={{
-          display: 'flex', gap: '20px', justifyContent: 'center',
-          flexWrap: 'wrap', maxWidth: '900px', margin: '0 auto',
+          display: 'flex', gap: '16px', justifyContent: 'center',
+          flexWrap: 'wrap', maxWidth: '860px', margin: '0 auto',
         }}>
           {tiers.map((t) => (
             <div key={t.name} className="card" style={{
-              padding: '32px', width: '270px', textAlign: 'center',
-              border: t.highlight ? '1px solid var(--accent)' : '1px solid var(--border)',
+              padding: '28px', width: '260px', textAlign: 'center',
+              border: t.highlight ? '2px solid var(--teal)' : '1px solid var(--border)',
               position: 'relative',
-              boxShadow: t.highlight ? 'var(--shadow-glow)' : 'none',
             }}>
               {t.badge && (
                 <div style={{
-                  position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)',
-                  background: t.highlight ? 'var(--gradient-accent)' : 'var(--bg-elevated)',
-                  padding: '4px 14px', borderRadius: '99px',
-                  fontSize: '0.7rem', fontWeight: 700, color: t.highlight ? 'white' : 'var(--text-muted)',
+                  position: 'absolute', top: '-10px', left: '50%', transform: 'translateX(-50%)',
+                  background: t.highlight ? 'var(--teal)' : 'var(--paper-sunken)',
+                  padding: '3px 12px', borderRadius: 'var(--radius-pill)',
+                  fontSize: '0.65rem', fontWeight: 700, color: t.highlight ? 'white' : 'var(--text-tertiary)',
                   border: '1px solid var(--border)',
                 }}>{t.badge}</div>
               )}
-              <div style={{ fontWeight: 800, fontSize: '1.1rem', marginBottom: '4px' }}>{t.name}</div>
+              <div style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '4px' }}>{t.name}</div>
               <div style={{ marginBottom: '4px' }}>
-                <span style={{ fontSize: '2.5rem', fontWeight: 900, color: 'var(--text-primary)' }}>{t.price}</span>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>{t.period}</span>
+                <span style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--text)' }}>{t.price}</span>
+                <span style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>{t.period}</span>
               </div>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '24px' }}>{t.tagline}</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '28px', textAlign: 'left' }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', marginBottom: '20px' }}>{t.tagline}</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '24px', textAlign: 'left' }}>
                 {t.features.map((f, i) => (
-                  <div key={i} style={{ display: 'flex', gap: '8px', fontSize: '0.85rem', alignItems: 'flex-start' }}>
-                    <span style={{ color: 'var(--success)', fontSize: '0.75rem', lineHeight: '1.6' }}>✓</span>
+                  <div key={i} style={{ display: 'flex', gap: '8px', fontSize: '0.8rem', alignItems: 'flex-start' }}>
+                    <span style={{ color: 'var(--teal)', fontSize: '0.7rem', lineHeight: '1.6' }}>&#10003;</span>
                     <span style={{ color: 'var(--text-secondary)' }}>{f}</span>
                   </div>
                 ))}
@@ -218,22 +263,22 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* CTA Footer */}
+      {/* CTA */}
       <section style={{
-        padding: '80px 48px', textAlign: 'center',
+        padding: '80px 40px', textAlign: 'center',
         borderTop: '1px solid var(--border)',
-        backgroundImage: 'radial-gradient(ellipse at 50% 50%, rgba(99,102,241,0.12) 0%, transparent 60%)',
       }}>
-        <h2 style={{ marginBottom: '16px' }}>Ready to understand your customers?</h2>
-        <p style={{ color: 'var(--text-muted)', marginBottom: '32px', fontSize: '1rem' }}>
-          Join thousands of business owners who use ReviewIQ to grow faster.
+        <h2 style={{ marginBottom: '12px' }}>Ready to understand your customers?</h2>
+        <p style={{ color: 'var(--text-tertiary)', marginBottom: '28px', fontSize: '0.95rem' }}>
+          Join hundreds of businesses using ReviewIQ to grow.
         </p>
-        <Link to="/signup" className="btn btn-primary btn-xl">Start for free — no credit card needed →</Link>
+        <Link to="/signup" className="btn btn-primary btn-xl">Start for free</Link>
       </section>
 
-      <footer style={{ padding: '24px 48px', borderTop: '1px solid var(--border)', textAlign: 'center' }}>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-          © 2025 ReviewIQ · Built with ❤️ and AI · Powered by Google Gemini
+      {/* Footer */}
+      <footer style={{ padding: '20px 40px', borderTop: '1px solid var(--border)', textAlign: 'center' }}>
+        <p style={{ color: 'var(--text-tertiary)', fontSize: '0.75rem' }}>
+          2025 ReviewIQ. Built with care.
         </p>
       </footer>
     </div>

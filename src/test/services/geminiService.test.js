@@ -6,6 +6,20 @@ import {
   testApiKey, getTokenUsage, analyzeWithTemplate,
 } from '../../services/geminiService';
 
+// Mock the API module
+vi.mock('../../services/api', () => ({
+  geminiAPI: {
+    analyze: vi.fn(),
+    briefing: vi.fn(),
+    draft: vi.fn(),
+    chat: vi.fn(),
+    custom: vi.fn(),
+    testKey: vi.fn(),
+  },
+}));
+
+import { geminiAPI } from '../../services/api';
+
 describe('geminiService', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -13,26 +27,25 @@ describe('geminiService', () => {
   });
 
   describe('API Key Management', () => {
-    it('getStoredApiKey returns empty string when no key', () => {
+    it('getStoredApiKey returns empty string (server-side now)', () => {
       expect(getStoredApiKey()).toBe('');
     });
 
-    it('saveApiKey stores key', () => {
-      saveApiKey('test-key-123');
-      expect(getStoredApiKey()).toBe('test-key-123');
+    it('hasApiKey always returns true (backend manages key)', () => {
+      expect(hasApiKey()).toBe(true);
     });
 
-    it('hasApiKey returns true when key exists', () => {
-      expect(hasApiKey()).toBe(false);
+    it('saveApiKey is a no-op with warning', () => {
+      const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       saveApiKey('test-key');
-      expect(hasApiKey()).toBe(true);
+      expect(consoleSpy).toHaveBeenCalled();
+      consoleSpy.mockRestore();
     });
   });
 
   describe('analyzeReviewBatch', () => {
     it('returns neutral fallback when API fails', async () => {
-      saveApiKey('test-key');
-      global.fetch = vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({ error: { message: 'fail' } }) }));
+      geminiAPI.analyze.mockRejectedValue(new Error('API Error'));
 
       const reviews = [{ rawText: 'Great food!' }, { rawText: 'Bad service' }];
       const results = await analyzeReviewBatch(reviews, 'Restaurant');
@@ -43,41 +56,27 @@ describe('geminiService', () => {
     });
 
     it('processes reviews in batches of 5', async () => {
-      saveApiKey('test-key');
       let callCount = 0;
-      global.fetch = vi.fn(() => {
+      geminiAPI.analyze.mockImplementation(() => {
         callCount++;
         const batchSize = callCount < 3 ? 5 : 2;
         const analyses = Array.from({ length: batchSize }, () => ({
           sentimentScore: 80, sentimentLabel: 'positive', themes: ['Food'], emotions: ['Happy'],
         }));
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve({
-            candidates: [{ content: { parts: [{ text: JSON.stringify({ analyses }) }] } }],
-            usageMetadata: { totalTokenCount: 100 },
-          }),
-        });
+        return Promise.resolve({ analyses });
       });
 
       const reviews = Array.from({ length: 12 }, (_, i) => ({ rawText: `Review ${i}` }));
       const results = await analyzeReviewBatch(reviews, 'Retail', () => {});
 
       expect(results).toHaveLength(12);
-      expect(global.fetch).toHaveBeenCalledTimes(3);
+      expect(geminiAPI.analyze).toHaveBeenCalledTimes(3);
     });
 
     it('calls onProgress callback', async () => {
-      saveApiKey('test-key');
-      global.fetch = vi.fn(() => Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({
-          candidates: [{ content: { parts: [{ text: JSON.stringify({ analyses: [
-            { sentimentScore: 70, sentimentLabel: 'neutral', themes: [], emotions: [] },
-          ] }) }] } }],
-          usageMetadata: { totalTokenCount: 50 },
-        }),
-      }));
+      geminiAPI.analyze.mockResolvedValue({
+        analyses: [{ sentimentScore: 70, sentimentLabel: 'neutral', themes: [], emotions: [] }]
+      });
 
       const onProgress = vi.fn();
       const reviews = [{ rawText: 'Test' }];
@@ -88,20 +87,8 @@ describe('geminiService', () => {
   });
 
   describe('generateExecutiveBriefing', () => {
-    it('returns prompt when no API key', async () => {
-      const result = await generateExecutiveBriefing({ total: 10, avgScore: 75, negative: 2, topThemes: [{ name: 'Food' }] }, []);
-      expect(result).toContain('API Key');
-    });
-
     it('returns briefing text on success', async () => {
-      saveApiKey('test-key');
-      global.fetch = vi.fn(() => Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({
-          candidates: [{ content: { parts: [{ text: 'Good afternoon. Your reviews are healthy.' }] } }],
-          usageMetadata: { totalTokenCount: 200 },
-        }),
-      }));
+      geminiAPI.briefing.mockResolvedValue({ briefing: 'Good afternoon. Your reviews are healthy.' });
 
       const result = await generateExecutiveBriefing(
         { total: 20, avgScore: 80, negative: 1, topThemes: [{ name: 'Service' }] },
@@ -112,8 +99,7 @@ describe('geminiService', () => {
     });
 
     it('returns fallback on error', async () => {
-      saveApiKey('test-key');
-      global.fetch = vi.fn(() => Promise.reject(new Error('Network error')));
+      geminiAPI.briefing.mockRejectedValue(new Error('Network error'));
 
       const result = await generateExecutiveBriefing(
         { total: 5, avgScore: 60, negative: 2, topThemes: [] },
@@ -125,49 +111,31 @@ describe('geminiService', () => {
   });
 
   describe('generateResponseDraft', () => {
-    it('throws when no API key', async () => {
+    it('throws when API fails', async () => {
+      geminiAPI.draft.mockRejectedValue(new Error('API Error'));
+
       await expect(generateResponseDraft('Bad review', 'Professional', 'Biz', 'General'))
         .rejects.toThrow('Drafting failed');
     });
 
     it('returns drafted response on success', async () => {
-      saveApiKey('test-key');
-      global.fetch = vi.fn(() => Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({
-          candidates: [{ content: { parts: [{ text: 'We apologize for the inconvenience.' }] } }],
-          usageMetadata: { totalTokenCount: 100 },
-        }),
-      }));
+      geminiAPI.draft.mockResolvedValue({ draft: 'We apologize for the inconvenience.' });
 
       const result = await generateResponseDraft('Terrible food', 'Apologetic', 'Cafe', 'Restaurant');
       expect(result).toBe('We apologize for the inconvenience.');
     });
-
-    it('throws on API failure', async () => {
-      saveApiKey('test-key');
-      global.fetch = vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve({ error: { message: 'fail' } }) }));
-
-      await expect(generateResponseDraft('Review', 'Professional', 'Biz', 'General'))
-        .rejects.toThrow();
-    });
   });
 
   describe('chatWithDatabase', () => {
-    it('throws when no API key', async () => {
+    it('throws when API fails', async () => {
+      geminiAPI.chat.mockRejectedValue(new Error('API Error'));
+
       await expect(chatWithDatabase('query', [], []))
-        .rejects.toThrow('NO_API_KEY');
+        .rejects.toThrow('Oracle unavailable');
     });
 
     it('returns AI response on success', async () => {
-      saveApiKey('test-key');
-      global.fetch = vi.fn(() => Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({
-          candidates: [{ content: { parts: [{ text: 'Based on the reviews, customers love the food.' }] } }],
-          usageMetadata: { totalTokenCount: 150 },
-        }),
-      }));
+      geminiAPI.chat.mockResolvedValue({ response: 'Based on the reviews, customers love the food.' });
 
       const result = await chatWithDatabase(
         'What do customers like?',
@@ -180,26 +148,21 @@ describe('geminiService', () => {
   });
 
   describe('analyzeWithTemplate', () => {
-    it('throws when no API key', async () => {
+    it('throws when API fails', async () => {
+      geminiAPI.custom.mockRejectedValue(new Error('API Error'));
+
       await expect(analyzeWithTemplate('Review', 'template', 'General'))
-        .rejects.toThrow('NO_API_KEY');
+        .rejects.toThrow('Custom analysis failed');
     });
 
     it('returns parsed analysis on success', async () => {
-      saveApiKey('test-key');
       const mockResult = {
         summary: 'Good delivery speed',
         score: 85,
         findings: ['Fast delivery', 'Hot food'],
         recommendations: ['Keep it up'],
       };
-      global.fetch = vi.fn(() => Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({
-          candidates: [{ content: { parts: [{ text: JSON.stringify(mockResult) }] } }],
-          usageMetadata: { totalTokenCount: 120 },
-        }),
-      }));
+      geminiAPI.custom.mockResolvedValue({ result: mockResult });
 
       const result = await analyzeWithTemplate('Fast delivery!', 'Analyze delivery speed', 'Restaurant');
       expect(result.summary).toBe('Good delivery speed');
@@ -209,40 +172,25 @@ describe('geminiService', () => {
   });
 
   describe('testApiKey', () => {
-    it('throws when no key set', async () => {
-      await expect(testApiKey()).rejects.toThrow('NO_API_KEY');
+    it('returns true when backend confirms key is valid', async () => {
+      geminiAPI.testKey.mockResolvedValue({ valid: true });
+
+      const result = await testApiKey();
+      expect(result).toBe(true);
     });
 
-    it('succeeds with valid key', async () => {
-      saveApiKey('test-key');
-      global.fetch = vi.fn(() => Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({
-          candidates: [{ content: { parts: [{ text: 'pong' }] } }],
-          usageMetadata: { totalTokenCount: 10 },
-        }),
-      }));
+    it('returns false when backend confirms key is invalid', async () => {
+      geminiAPI.testKey.mockResolvedValue({ valid: false });
 
-      await expect(testApiKey()).resolves.not.toThrow();
+      const result = await testApiKey();
+      expect(result).toBe(false);
     });
-  });
 
-  describe('Token Usage Tracking', () => {
-    it('tracks usage after API calls', async () => {
-      saveApiKey('test-key');
-      global.fetch = vi.fn(() => Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({
-          candidates: [{ content: { parts: [{ text: 'response' }] } }],
-          usageMetadata: { totalTokenCount: 50 },
-        }),
-      }));
+    it('returns false when API call fails', async () => {
+      geminiAPI.testKey.mockRejectedValue(new Error('Network error'));
 
-      await testApiKey();
-      const usage = getTokenUsage();
-      expect(usage.totalTokens).toBe(50);
-      expect(usage.calls).toBe(1);
-      expect(usage.lastCall).toBeDefined();
+      const result = await testApiKey();
+      expect(result).toBe(false);
     });
   });
 });

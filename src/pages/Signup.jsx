@@ -24,26 +24,25 @@ export default function Signup() {
   return (
     <div style={{
       minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: 'var(--bg-base)', padding: '20px',
-      backgroundImage: 'radial-gradient(ellipse at 70% 20%, rgba(99,102,241,0.1) 0%, transparent 50%), radial-gradient(ellipse at 30% 80%, rgba(139,92,246,0.08) 0%, transparent 50%)',
+      background: '#faf9f7', padding: '20px',
     }}>
-      <div style={{ width: '100%', maxWidth: '420px', animation: 'fadeIn 0.5s ease' }}>
+      <div style={{ width: '100%', maxWidth: '380px' }}>
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
           <div style={{
-            width: '56px', height: '56px', borderRadius: '16px',
-            background: 'var(--gradient-accent)', margin: '0 auto 12px',
+            width: '40px', height: '40px', borderRadius: '10px',
+            background: 'var(--teal)', margin: '0 auto 14px',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontWeight: 800, fontSize: '1.2rem', color: 'white',
-          }}>IQ</div>
-          <h1 style={{ fontSize: '1.5rem', marginBottom: '4px' }}>Start for free</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>No credit card required · 50 reviews free/month</p>
+            fontWeight: 700, fontSize: '0.85rem', color: 'white',
+          }}>RQ</div>
+          <h1 style={{ fontSize: '1.4rem', marginBottom: '6px' }}>Start for free</h1>
+          <p style={{ color: 'var(--text-tertiary)', fontSize: '0.875rem' }}>No credit card required. 50 reviews free every month.</p>
         </div>
 
-        <div className="card">
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="card" style={{ padding: '28px' }}>
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div className="form-group">
               <label className="form-label">Business name</label>
-              <input id="signup-business" type="text" className="form-input" placeholder="Café Milano, Joe's Gym…"
+              <input id="signup-business" type="text" className="form-input" placeholder="Your business name"
                 value={form.businessName} onChange={e => setForm({...form, businessName: e.target.value})} required/>
             </div>
             <div className="form-group">
@@ -57,22 +56,22 @@ export default function Signup() {
                 value={form.password} onChange={e => setForm({...form, password: e.target.value})} required/>
             </div>
             <button type="submit" className="btn btn-primary" style={{ marginTop: '4px' }} disabled={loading}>
-              {loading ? <><span className="spinner" style={{width:'16px',height:'16px',borderWidth:'2px'}}/> Creating account…</> : 'Create free account →'}
+              {loading ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Creating account...</> : 'Create free account'}
             </button>
           </form>
 
-          <div className="divider-text" style={{ margin: '20px 0' }}>or</div>
-          <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => toast('Google OAuth coming in Phase 2!', {icon:'ℹ️'})}>
-            <span>🔵</span> Continue with Google
+          <div className="divider-text" style={{ margin: '18px 0' }}>or</div>
+          <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => toast('Google sign-in coming soon', { icon: 'Info' })}>
+            Continue with Google
           </button>
         </div>
 
-        <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+        <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.85rem', color: 'var(--text-tertiary)' }}>
           Already have an account?{' '}
-          <Link to="/login" style={{ color: 'var(--accent-light)', fontWeight: 600 }}>Sign in</Link>
+          <Link to="/login" style={{ fontWeight: 600 }}>Sign in</Link>
         </p>
         <p style={{ textAlign: 'center', marginTop: '8px' }}>
-          <Link to="/" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>← Back to home</Link>
+          <Link to="/" style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>Back to home</Link>
         </p>
       </div>
     </div>
