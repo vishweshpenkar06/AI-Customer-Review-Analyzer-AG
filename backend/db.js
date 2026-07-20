@@ -1,13 +1,146 @@
-import pg from 'pg';
-const { Pool } = pg;
+import Database from 'better-sqlite3';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
 
-export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://localhost:5432/reviewiq',
-  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false
-});
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
-// Test connection
-pool.on('error', (err) => {
-  console.error('Unexpected error on idle client', err);
-  process.exit(-1);
-});
+const DB_PATH = process.env.DB_PATH || join(__dirname, 'reviewiq.db');
+
+const db = new Database(DB_PATH);
+
+// Enable WAL mode for better performance
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+
+// Create tables
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    business_name TEXT DEFAULT 'My Business',
+    industry TEXT DEFAULT 'Other',
+    location TEXT DEFAULT '',
+    subscription_tier TEXT DEFAULT 'free',
+    onboarding_complete INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS businesses (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    industry TEXT DEFAULT 'Other',
+    location TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS business_members (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT DEFAULT 'member' CHECK (role IN ('owner', 'admin', 'member')),
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(business_id, user_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS reviews (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    raw_text TEXT NOT NULL,
+    source TEXT DEFAULT 'manual',
+    author_name TEXT,
+    star_rating INTEGER CHECK (star_rating >= 1 AND star_rating <= 5),
+    review_date TEXT DEFAULT (date('now')),
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS ai_analyses (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    review_id TEXT NOT NULL UNIQUE REFERENCES reviews(id) ON DELETE CASCADE,
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    sentiment_score INTEGER CHECK (sentiment_score >= 0 AND sentiment_score <= 100),
+    sentiment_label TEXT CHECK (sentiment_label IN ('positive', 'neutral', 'negative')),
+    themes TEXT DEFAULT '[]',
+    emotions TEXT DEFAULT '[]',
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS responses (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    review_id TEXT NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    response_text TEXT NOT NULL,
+    tone TEXT DEFAULT 'Professional',
+    status TEXT DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'sent')),
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS draft_queue (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    review_id TEXT NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
+    draft_text TEXT NOT NULL,
+    tone TEXT DEFAULT 'Professional',
+    status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    generated_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS chat_history (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+    text TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS password_resets (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(user_id)
+  );
+`);
+
+// Create indexes
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_reviews_business ON reviews(business_id);
+  CREATE INDEX IF NOT EXISTS idx_reviews_date ON reviews(review_date);
+  CREATE INDEX IF NOT EXISTS idx_analyses_review ON ai_analyses(review_id);
+  CREATE INDEX IF NOT EXISTS idx_analyses_business ON ai_analyses(business_id);
+  CREATE INDEX IF NOT EXISTS idx_responses_review ON responses(review_id);
+  CREATE INDEX IF NOT EXISTS idx_chat_history_business ON chat_history(business_id);
+  CREATE INDEX IF NOT EXISTS idx_business_members_user ON business_members(user_id);
+  CREATE INDEX IF NOT EXISTS idx_business_members_business ON business_members(business_id);
+  CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
+`);
+
+// Wrapper to match pg pool interface
+export const pool = {
+  query: (sql, params = []) => {
+    // Convert PostgreSQL-style $1, $2 placeholders to ? placeholders
+    let idx = 0;
+    const convertedSql = sql.replace(/\$(\d+)/g, () => {
+      idx++;
+      return '?';
+    });
+    
+    // Check if it's a SELECT query
+    const trimmedSql = convertedSql.trim().toUpperCase();
+    if (trimmedSql.startsWith('SELECT') || trimmedSql.startsWith('WITH')) {
+      const rows = db.prepare(convertedSql).all(...params);
+      return { rows, rowCount: rows.length };
+    } else {
+      const result = db.prepare(convertedSql).run(...params);
+      return { rows: [], rowCount: result.changes };
+    }
+  }
+};
+
+export default db;

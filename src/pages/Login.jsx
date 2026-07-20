@@ -9,16 +9,22 @@ export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
-      const result = login(form);
-      setLoading(false);
-      if (result.error) { toast.error(result.error); return; }
+    try {
+      const result = await login(form);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
       toast.success('Welcome back!');
       navigate('/dashboard');
-    }, 600);
+    } catch (err) {
+      toast.error('Login failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

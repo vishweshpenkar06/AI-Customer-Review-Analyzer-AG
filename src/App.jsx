@@ -61,7 +61,8 @@ function AppShell({ children }) {
 
 // Protect routes — redirect to /login if not authenticated
 function PrivateRoute({ children }) {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  if (loading) return <PageLoader />;
   return user ? children : <Navigate to="/login" replace/>;
 }
 

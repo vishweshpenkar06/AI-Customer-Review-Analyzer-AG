@@ -96,11 +96,11 @@ app.use((req, res) => {
 // Start server
 async function start() {
   try {
-    await pool.query('SELECT NOW()');
+    pool.query('SELECT 1');
     console.log(JSON.stringify({
       timestamp: new Date().toISOString(),
       level: 'info',
-      message: 'Database connected',
+      message: 'Database connected (SQLite)',
     }));
     
     app.listen(PORT, () => {

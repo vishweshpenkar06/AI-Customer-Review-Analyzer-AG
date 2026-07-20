@@ -9,16 +9,23 @@ export default function Signup() {
   const [form, setForm] = useState({ email: '', password: '', businessName: '' });
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (form.password.length < 6) { toast.error('Password must be at least 6 characters.'); return; }
     setLoading(true);
-    setTimeout(() => {
-      signup(form);
-      setLoading(false);
+    try {
+      const result = await signup(form);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
       toast.success("Account created! Let\u2019s set up your profile.");
       navigate('/onboarding');
-    }, 700);
+    } catch (err) {
+      toast.error('Signup failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

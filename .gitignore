@@ -17,6 +17,12 @@ dist-ssr
 .env.*
 !.env.example
 
+# SQLite database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
