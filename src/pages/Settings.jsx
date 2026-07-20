@@ -3,11 +3,12 @@ import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
 import { saveApiKey, getStoredApiKey, testApiKey, getActiveProvider } from '../services/geminiService';
 import { FREE_MODELS } from '../services/huggingface';
+import BriefingSettings from '../components/BriefingSettings';
 import { Modal } from '../components/UI/Modal';
 import toast from 'react-hot-toast';
 
 const INDUSTRIES = ['Restaurant & Café', 'Hotel & Hospitality', 'Retail', 'E-commerce', 'Health & Beauty', 'Fitness & Gym', 'Healthcare & Clinic', 'Services', 'Other'];
-const TABS = ['Profile', 'API Key', 'Subscription', 'Data Backup', 'Danger Zone'];
+const TABS = ['Profile', 'API Key', 'Briefings', 'Subscription', 'Data Backup', 'Danger Zone'];
 
 export default function Settings() {
   const { user, updateUser } = useAuth();
@@ -191,6 +192,17 @@ export default function Settings() {
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Briefings */}
+      {tab === 'Briefings' && (
+        <div className="card" style={{ padding: '28px' }}>
+          <h3 style={{ marginBottom: '8px' }}>Scheduled Briefings</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
+            Get automated executive summaries delivered to your browser via notifications.
+          </p>
+          <BriefingSettings />
         </div>
       )}
 

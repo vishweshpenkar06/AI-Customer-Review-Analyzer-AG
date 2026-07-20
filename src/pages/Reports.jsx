@@ -1,7 +1,9 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useReviews } from '../context/ReviewContext';
+import { useAuth } from '../context/AuthContext';
 import { jsPDF } from 'jspdf';
+import { downloadExcel, downloadPDF } from '../services/exportService';
 import toast from 'react-hot-toast';
 
 const TIME_RANGES = [
@@ -12,11 +14,13 @@ const TIME_RANGES = [
 ];
 
 export default function Reports() {
+  const { user } = useAuth();
   const { reviews, analyses, responses, getStats, executiveBriefing } = useReviews();
   const navigate = useNavigate();
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedRange, setSelectedRange] = useState(3); // All time
   const [activeTab, setActiveTab] = useState('pdf');
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   const filteredReviews = useMemo(() => {
     const days = TIME_RANGES[selectedRange].days;
@@ -243,12 +247,13 @@ export default function Reports() {
       {/* Tab Switcher */}
       <div className="pill-group" style={{ marginBottom: '20px' }}>
         <button className={`pill ${activeTab === 'pdf' ? 'active' : ''}`} onClick={() => setActiveTab('pdf')}>PDF Report</button>
+        <button className={`pill ${activeTab === 'excel' ? 'active' : ''}`} onClick={() => setActiveTab('excel')}>Excel Export</button>
         <button className={`pill ${activeTab === 'csv' ? 'active' : ''}`} onClick={() => setActiveTab('csv')}>CSV Export</button>
       </div>
 
       {/* Export Cards */}
       <div className="card" style={{ padding: '40px', textAlign: 'center' }}>
-        {activeTab === 'pdf' ? (
+        {activeTab === 'pdf' && (
           <>
             <div style={{
               width: '80px', height: '80px', borderRadius: '50%',
@@ -260,7 +265,7 @@ export default function Reports() {
             </div>
             <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Generate PDF Briefing</h2>
             <p style={{ color: 'var(--text-muted)', marginBottom: '24px', fontSize: '0.9rem', maxWidth: '400px', margin: '0 auto 24px' }}>
-              Professional C-suite ready report with stats, AI executive briefing, and top themes for {TIME_RANGES[selectedRange].label.toLowerCase()}.
+              Professional report with stats, AI executive briefing, and top themes for {TIME_RANGES[selectedRange].label.toLowerCase()}.
             </p>
             <button
               className="btn btn-ai"
@@ -275,7 +280,55 @@ export default function Reports() {
               )}
             </button>
           </>
-        ) : (
+        )}
+
+        {activeTab === 'excel' && (
+          <>
+            <div style={{
+              width: '80px', height: '80px', borderRadius: '50%',
+              background: 'linear-gradient(135deg, #10B981, #059669)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              margin: '0 auto 24px', boxShadow: '0 0 40px rgba(16,185,129,0.3)',
+            }}>
+              <span style={{ fontSize: '2rem' }}>📊</span>
+            </div>
+            <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Export as Excel</h2>
+            <p style={{ color: 'var(--text-muted)', marginBottom: '24px', fontSize: '0.9rem', maxWidth: '400px', margin: '0 auto 24px' }}>
+              Multi-sheet workbook with Reviews, Statistics, Themes, and Responses tabs.
+            </p>
+            <button
+              className="btn btn-primary"
+              onClick={async () => {
+                if (!filteredReviews.length) { toast.error('No data to export.'); return; }
+                setExportingExcel(true);
+                try {
+                  await downloadExcel({
+                    reviews: filteredReviews,
+                    analyses: filteredAnalyses,
+                    stats,
+                    responses,
+                  }, `ReviewIQ_Data_${new Date().toISOString().split('T')[0]}.xlsx`);
+                  toast.success('Excel exported successfully!');
+                } catch (e) {
+                  toast.error('Failed to export Excel.');
+                  console.error(e);
+                } finally {
+                  setExportingExcel(false);
+                }
+              }}
+              disabled={exportingExcel || !filteredReviews.length}
+              style={{ width: '100%', maxWidth: '320px', padding: '16px', fontSize: '1.05rem' }}
+            >
+              {exportingExcel ? (
+                <><span className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px' }} /> Exporting...</>
+              ) : (
+                `Export ${filteredReviews.length} Reviews as Excel`
+              )}
+            </button>
+          </>
+        )}
+
+        {activeTab === 'csv' && (
           <>
             <div style={{
               width: '80px', height: '80px', borderRadius: '50%',
@@ -283,14 +336,14 @@ export default function Reports() {
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               margin: '0 auto 24px', boxShadow: '0 0 40px rgba(16,185,129,0.3)',
             }}>
-              <span style={{ fontSize: '2rem' }}>📊</span>
+              <span style={{ fontSize: '2rem' }}>📋</span>
             </div>
             <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Export as CSV</h2>
             <p style={{ color: 'var(--text-muted)', marginBottom: '24px', fontSize: '0.9rem', maxWidth: '400px', margin: '0 auto 24px' }}>
-              Download all review data with sentiment scores, themes, and emotions for use in Excel, Google Sheets, or your own analysis.
+              Simple comma-separated format for any spreadsheet app or data tool.
             </p>
             <button
-              className="btn btn-primary"
+              className="btn btn-secondary"
               onClick={exportCSV}
               disabled={!filteredReviews.length}
               style={{ width: '100%', maxWidth: '320px', padding: '16px', fontSize: '1.05rem' }}
