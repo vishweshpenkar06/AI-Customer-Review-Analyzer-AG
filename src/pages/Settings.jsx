@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
-import { saveApiKey, getStoredApiKey, testApiKey } from '../services/geminiService';
+import { saveApiKey, getStoredApiKey, testApiKey, getActiveProvider } from '../services/geminiService';
+import { FREE_MODELS } from '../services/huggingface';
 import { Modal } from '../components/UI/Modal';
 import toast from 'react-hot-toast';
 
@@ -118,49 +119,78 @@ export default function Settings() {
       {/* API Key */}
       {tab === 'API Key' && (
         <div className="card" style={{ padding: '28px' }}>
-          <h3 style={{ marginBottom: '8px' }}>Gemini API Key</h3>
+          <h3 style={{ marginBottom: '8px' }}>AI Provider</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
-            ReviewIQ uses the Google Gemini API for all AI analysis. Your key is stored locally in your browser and never sent to our servers.
+            ReviewIQ supports multiple AI providers. HuggingFace offers a generous free tier with no credit card required.
           </p>
 
+          {/* Active Provider Status */}
           <div className="alert alert-info" style={{ marginBottom: '20px' }}>
-            ℹ️ Get a free API key at{' '}
-            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer"
-              style={{ color: 'var(--info)', fontWeight: 600 }}>
-              aistudio.google.com →
-            </a>
+            Active provider: <strong>{getActiveProvider().name}</strong> ({getActiveProvider().model})
           </div>
 
-          <div className="form-group" style={{ marginBottom: '14px' }}>
-            <label className="form-label">API Key</label>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input
-                id="gemini-api-key"
-                type={showKey ? 'text' : 'password'}
-                className="form-input"
-                placeholder="AIza…"
-                value={apiKey}
-                onChange={e => setApiKey(e.target.value)}
-              />
-              <button className="btn btn-secondary btn-sm" onClick={() => setShowKey(!showKey)}
-                style={{ whiteSpace: 'nowrap' }}>
-                {showKey ? 'Hide' : 'Show'}
+          {/* HuggingFace Config */}
+          <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-elevated)', marginBottom: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+              <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#FFD21E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.8rem' }}>HF</div>
+              <div>
+                <h4 style={{ fontSize: '0.95rem', margin: 0 }}>HuggingFace (Free Tier)</h4>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>DeepSeek R1, Llama 3.1, Mistral, and more</p>
+              </div>
+            </div>
+
+            <div className="alert alert-success" style={{ marginBottom: '12px', fontSize: '0.85rem' }}>
+              ✅ Free tier includes: No credit card required · Generous rate limits · Access to top open-source models
+            </div>
+
+            <div className="form-group" style={{ marginBottom: '12px' }}>
+              <label className="form-label">HuggingFace API Token</label>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  type={showKey ? 'text' : 'password'}
+                  className="form-input"
+                  placeholder="hf_..."
+                  value={apiKey}
+                  onChange={e => setApiKey(e.target.value)}
+                />
+                <button className="btn btn-secondary btn-sm" onClick={() => setShowKey(!showKey)} style={{ whiteSpace: 'nowrap' }}>
+                  {showKey ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
+              Get your free token at{' '}
+              <a href="https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--info)', fontWeight: 600 }}>
+                huggingface.co/settings/tokens →
+              </a>
+            </p>
+
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button className="btn btn-primary" onClick={handleSaveKey}>Save Token</button>
+              <button className="btn btn-secondary" onClick={handleTestKey} disabled={testing}>
+                {testing ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Testing…</> : '🔌 Test Connection'}
               </button>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <button id="save-api-key-btn" className="btn btn-primary" onClick={handleSaveKey}>Save Key</button>
-            <button className="btn btn-secondary" onClick={handleTestKey} disabled={testing}>
-              {testing ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Testing…</> : '🔌 Test Connection'}
-            </button>
-          </div>
-
-          {apiKey && (
-            <div className="alert alert-success" style={{ marginTop: '16px' }}>
-              ✅ API key is configured. Analysis features are enabled.
+          {/* Available Models */}
+          <div style={{ marginBottom: '20px' }}>
+            <h4 style={{ fontSize: '0.95rem', marginBottom: '12px' }}>Available Free Models</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
+              {Object.entries(FREE_MODELS).map(([key, model]) => (
+                <div key={key} style={{ padding: '14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-secondary)' }}>
+                  <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{model.name}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '6px' }}>{model.description}</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                    {model.strengths.map(s => (
+                      <span key={s} style={{ fontSize: '0.65rem', padding: '2px 6px', borderRadius: '4px', background: 'rgba(99,102,241,0.1)', color: 'var(--accent)' }}>{s}</span>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
-          )}
+          </div>
         </div>
       )}
 

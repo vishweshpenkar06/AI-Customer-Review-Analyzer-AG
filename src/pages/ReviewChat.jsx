@@ -108,19 +108,27 @@ export default function ReviewChat() {
         </div>
 
         {/* Input Form */}
-        <div style={{ padding: '20px', background: 'rgba(0,0,0,0.4)', borderTop: '1px solid var(--border-light)' }}>
-          <form onSubmit={handleSend} style={{ display: 'flex', gap: '12px' }}>
-            <input 
-              type="text" 
-              className="form-input" 
-              placeholder="Ask the Oracle (e.g., 'What are the top 3 complaints about our service?')..." 
+        <div style={{ padding: '16px 20px', background: 'var(--bg-primary, #ffffff)', borderTop: '1px solid var(--border)' }}>
+          <form onSubmit={handleSend} style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+            <input
+              type="text"
+              placeholder="Ask the Oracle (e.g., 'What are the top 3 complaints about our service?')..."
               value={query}
               onChange={e => setQuery(e.target.value)}
               disabled={loading}
-              style={{ flex: 1, background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-light)', padding: '16px' }}
+              style={{
+                flex: 1,
+                background: 'var(--bg-secondary, #f8f9fa)',
+                border: '1px solid var(--border)',
+                borderRadius: '10px',
+                padding: '14px 16px',
+                fontSize: '0.9rem',
+                color: 'var(--text)',
+                outline: 'none',
+              }}
             />
-            <button type="submit" className="btn btn-ai" disabled={loading || !query.trim()} style={{ padding: '0 32px' }}>
-              Transmit →
+            <button type="submit" className="btn btn-primary" disabled={loading || !query.trim()} style={{ padding: '14px 28px', borderRadius: '10px', whiteSpace: 'nowrap' }}>
+              {loading ? 'Thinking...' : 'Send'}
             </button>
           </form>
         </div>

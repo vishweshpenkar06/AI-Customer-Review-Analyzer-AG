@@ -78,11 +78,15 @@ export default function Sidebar() {
               transition: 'all 0.12s var(--ease)',
             })}
           >
-            <span style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              width: '20px', opacity: isActive ? 1 : 0.6,
-            }}>{link.icon}</span>
-            {link.label}
+            {({ isActive }) => (
+              <>
+                <span style={{
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  width: '20px', opacity: isActive ? 1 : 0.6,
+                }}>{link.icon}</span>
+                {link.label}
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -100,10 +104,14 @@ export default function Sidebar() {
               transition: 'all 0.12s var(--ease)',
             })}
           >
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', opacity: isActive ? 1 : 0.5 }}>
-              {link.icon}
-            </span>
-            {link.label}
+            {({ isActive }) => (
+              <>
+                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', opacity: isActive ? 1 : 0.5 }}>
+                  {link.icon}
+                </span>
+                {link.label}
+              </>
+            )}
           </NavLink>
         ))}
 
