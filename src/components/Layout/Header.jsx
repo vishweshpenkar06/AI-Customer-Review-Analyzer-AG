@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { useReviews } from '../../context/ReviewContext';
+import { downloadPDF, downloadExcel, downloadCSV } from '../../services/exportService';
 import CommandPalette from '../UI/CommandPalette';
 import { useKeyboardShortcuts, KeyboardShortcutsModal } from '../UI/KeyboardShortcuts';
 import toast from 'react-hot-toast';
@@ -8,7 +10,8 @@ import toast from 'react-hot-toast';
 export default function Header() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { setExecutiveBriefing, clearChatHistory } = useReviews();
+  const { user } = useAuth();
+  const { reviews, analyses, responses, getStats, setExecutiveBriefing, clearChatHistory } = useReviews();
   const { showHelp, setShowHelp } = useKeyboardShortcuts();
   const [cmdOpen, setCmdOpen] = useState(false);
 
@@ -24,6 +27,7 @@ export default function Header() {
   }, []);
 
   const handleAction = (action) => {
+    const stats = getStats();
     switch (action) {
       case 'regenerate-briefing':
         setExecutiveBriefing('');
@@ -34,8 +38,27 @@ export default function Header() {
         clearChatHistory();
         toast.success('Chat history cleared.');
         break;
-      case 'export-chat':
-        toast.success('Chat export coming soon!');
+      case 'export-pdf':
+        if (!reviews.length) { toast.error('No data to export.'); break; }
+        downloadPDF({ reviews, analyses, stats, businessName: user?.businessName });
+        toast.success('PDF exported!');
+        break;
+      case 'export-excel':
+        if (!reviews.length) { toast.error('No data to export.'); break; }
+        downloadExcel({ reviews, analyses, stats, responses });
+        toast.success('Excel exported!');
+        break;
+      case 'export-csv':
+        if (!reviews.length) { toast.error('No data to export.'); break; }
+        downloadCSV(reviews, analyses);
+        toast.success('CSV exported!');
+        break;
+      case 'toggle-voice':
+        toast('Voice input available on Ask AI page', { icon: '🎤' });
+        navigate('/chat');
+        break;
+      case 'logout':
+        // Handled in CommandPalette
         break;
       default:
         break;
