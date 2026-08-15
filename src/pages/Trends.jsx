@@ -37,7 +37,7 @@ const CustomTooltip = ({ active, payload, label }) => {
 export default function Trends() {
   const { reviews, analyses, getStats, getTrendData } = useReviews();
   const navigate = useNavigate();
-  const [selectedChart, setSelectedChart] = useState('all');
+  // No additional state needed for now
 
   const stats = getStats();
   const trendData = useMemo(() => getTrendData().filter(d => d.total > 0), [getTrendData]);

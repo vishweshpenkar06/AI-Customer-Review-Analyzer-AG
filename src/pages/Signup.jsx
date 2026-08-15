@@ -21,7 +21,7 @@ export default function Signup() {
       }
       toast.success("Account created! Let\u2019s set up your profile.");
       navigate('/onboarding');
-    } catch (err) {
+    } catch {
       toast.error('Signup failed. Please try again.');
     } finally {
       setLoading(false);

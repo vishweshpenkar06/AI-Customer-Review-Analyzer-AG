@@ -137,7 +137,8 @@ export function downloadPDF(data, filename = 'ReviewIQ_Report.pdf') {
 // -------------------------------------------------------
 
 export async function generateExcelReport(data) {
-  const { reviews, analyses, stats, responses, chatHistory } = await loadXLSX();
+  await loadXLSX();
+  const { reviews, analyses, stats, responses } = data;
   const wb = XLSX.utils.book_new();
 
   // Reviews Sheet

@@ -68,7 +68,7 @@ function TipBox({ icon, text }) {
 
 export default function Onboarding() {
   const { user, updateUser } = useAuth();
-  const { addReviews, setIsAnalyzing } = useReviews();
+  const { addReviews } = useReviews();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [profile, setProfile] = useState({ industry: 'Restaurant & Café', location: '' });
@@ -102,7 +102,7 @@ export default function Onboarding() {
         updateUser({ onboardingComplete: true });
         toast.success(`${lines.length} reviews added!`);
       }, 1500);
-    } catch (err) {
+    } catch {
       toast.error('Failed to add reviews.');
     } finally {
       setAnalyzing(false);

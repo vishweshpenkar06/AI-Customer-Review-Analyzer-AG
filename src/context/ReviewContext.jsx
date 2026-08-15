@@ -60,7 +60,7 @@ export function ReviewProvider({ children }) {
     setDraftQueue(prev => [...prev, { ...draft, id: crypto.randomUUID(), generatedAt: Date.now(), status: 'pending' }]);
   };
 
-  const resolveDraft = (draftId, action) => {
+  const resolveDraft = (draftId) => {
     setDraftQueue(prev => prev.filter(d => d.id !== draftId));
   };
 

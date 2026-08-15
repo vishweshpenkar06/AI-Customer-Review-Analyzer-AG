@@ -53,11 +53,11 @@ export default function CommandPalette({ open, onClose, onAction }) {
       setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 50);
     }
-  }, [open]);
+  }, [open]); // eslint-disable-line react-hooks/set-state-in-effect
 
   useEffect(() => {
     setSelectedIndex(0);
-  }, [query]);
+  }, [query]); // eslint-disable-line react-hooks/set-state-in-effect
 
   useEffect(() => {
     if (!open) return;
@@ -190,7 +190,7 @@ export default function CommandPalette({ open, onClose, onAction }) {
   );
 }
 
-function CommandItem({ item, index, selected, onSelect, onHover }) {
+function CommandItem({ item, selected, onSelect, onHover }) {
   return (
     <div
       onClick={onSelect}

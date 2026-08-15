@@ -25,7 +25,7 @@ export default function AutoResponder() {
         .catch(console.error)
         .finally(() => setDraftingBackground(false));
     }
-  }, [reviews, draftQueue, draftingBackground]);
+  }, [reviews, draftQueue, draftingBackground]); // eslint-disable-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
 
   const handleAction = (draftId, action) => {
     // Swipe interaction

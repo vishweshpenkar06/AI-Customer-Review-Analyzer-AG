@@ -184,7 +184,7 @@ export async function testApiKey() {
     try {
       await unifiedAI.chat('chat', [{ role: 'user', content: 'Reply pong' }]);
       return true;
-    } catch {}
+    } catch { return false; }
   }
   // Test backend proxy
   try {

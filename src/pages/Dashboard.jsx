@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
 import { generateExecutiveBriefing, hasApiKey } from '../services/geminiService';
 import { EmptyState } from '../components/UI/EmptyState';
@@ -71,7 +70,6 @@ function StatCard({ label, value, color, suffix, trend }) {
 }
 
 export default function Dashboard() {
-  const { user } = useAuth();
   const { reviews, analyses, responses, chatHistory, getStats, getHeatmapData, executiveBriefing, setExecutiveBriefing } = useReviews();
   const navigate = useNavigate();
 
@@ -80,9 +78,9 @@ export default function Dashboard() {
   const heatmapData = getHeatmapData();
 
   // Calculate trends (compare last 7 days vs previous 7 days)
-  const getTrend = (metric) => {
+  const now = Date.now();
+  const getTrend = () => {
     if (!analyses.length) return 0;
-    const now = Date.now();
     const week = 7 * 24 * 60 * 60 * 1000;
     const recent = analyses.filter(a => {
       const review = reviews.find(r => r.id === a.reviewId);
@@ -109,7 +107,7 @@ export default function Dashboard() {
         .catch(console.error)
         .finally(() => setLoadingBrief(false));
     }
-  }, [stats]);
+  }, [stats]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!reviews.length || !stats) {
     return (
@@ -189,7 +187,7 @@ export default function Dashboard() {
 
         {/* Key Metrics */}
         <div className="glass-panel stagger-4" style={{ gridColumn: 'span 12', padding: '8px 16px', display: 'flex', justifyContent: 'space-around', alignItems: 'center', flexWrap: 'wrap' }}>
-          <StatCard label="Sentiment Score" value={stats.avgScore} color="var(--teal)" suffix="/100" trend={getTrend('score')} />
+          <StatCard label="Sentiment Score" value={stats.avgScore} color="var(--teal)" suffix="/100" trend={getTrend()} />
           <StatCard label="Total Reviews" value={stats.total} color="var(--text)" />
           <StatCard label="Positive" value={`${Math.round((stats.positive / stats.total) * 100)}%`} color="var(--teal)" />
           <StatCard label="Avg Rating" value={stats.avgRating ? `${stats.avgRating.toFixed(1)} ★` : '—'} color="var(--amber)" />

@@ -113,7 +113,7 @@ Reviews: ${chunk.map((r, idx) => `[${idx}]: ${r.rawText || r}`).join('\n\n')}`;
       const parsed = cleanJSON(response);
       if (parsed.analyses) results.push(...parsed.analyses);
       else throw new Error('Invalid schema');
-    } catch (e) {
+    } catch {
       chunk.forEach(() => results.push({ sentimentScore: 50, sentimentLabel: 'neutral', themes: [], emotions: [] }));
     }
 

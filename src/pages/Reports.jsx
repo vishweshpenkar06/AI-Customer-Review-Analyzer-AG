@@ -1,9 +1,7 @@
 import { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useReviews } from '../context/ReviewContext';
-import { useAuth } from '../context/AuthContext';
 import { jsPDF } from 'jspdf';
-import { downloadExcel, downloadPDF } from '../services/exportService';
+import { downloadExcel } from '../services/exportService';
 import toast from 'react-hot-toast';
 
 const TIME_RANGES = [
@@ -14,9 +12,7 @@ const TIME_RANGES = [
 ];
 
 export default function Reports() {
-  const { user } = useAuth();
-  const { reviews, analyses, responses, getStats, executiveBriefing } = useReviews();
-  const navigate = useNavigate();
+  const { reviews, analyses, responses, executiveBriefing } = useReviews();
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedRange, setSelectedRange] = useState(3); // All time
   const [activeTab, setActiveTab] = useState('pdf');

@@ -20,7 +20,7 @@ export default function Login() {
       }
       toast.success('Welcome back!');
       navigate('/dashboard');
-    } catch (err) {
+    } catch {
       toast.error('Login failed. Please try again.');
     } finally {
       setLoading(false);

@@ -28,7 +28,7 @@ export default function ResponseGenerator() {
 
   useEffect(() => {
     if (!selectedId && analyzedReviews.length) setSelectedId(analyzedReviews[analyzedReviews.length - 1].id);
-  }, [analyzedReviews.length]);
+  }, [analyzedReviews.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setResponse(''); setCopied(false); }, [selectedId, tone]);
 

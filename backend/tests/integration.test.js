@@ -15,7 +15,6 @@ const BASE_URL = process.env.API_URL || 'http://localhost:3001/api';
 
 let token = null;
 let userId = null;
-let businessId = null;
 let reviewIds = [];
 let passed = 0;
 let failed = 0;

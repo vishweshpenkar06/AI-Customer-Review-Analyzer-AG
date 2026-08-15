@@ -352,7 +352,7 @@ export default function Settings() {
 
                       toast.success(`Restored ${newReviews.length} new reviews, ${newAnalyses.length} new analyses.`);
                       setTimeout(() => window.location.reload(), 1000);
-                    } catch (err) {
+                    } catch {
                       toast.error('Failed to parse backup file.');
                     }
                   };
