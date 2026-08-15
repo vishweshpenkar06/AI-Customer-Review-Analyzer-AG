@@ -58,12 +58,8 @@ export default function Sidebar() {
   }, []);
 
   // Close mobile menu on navigation
-  const prevPath = useRef(location.pathname);
   useEffect(() => {
-    if (prevPath.current !== location.pathname) {
-      setMobileOpen(false);
-      prevPath.current = location.pathname;
-    }
+    setMobileOpen(false); // eslint-disable-line react-hooks/set-state-in-effect
   }, [location.pathname]);
 
   const links = [

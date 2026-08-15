@@ -9,6 +9,7 @@ const SHORTCUTS = [
   { keys: ['Enter'], description: 'Select item' },
 ];
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useKeyboardShortcuts() {
   const [showHelp, setShowHelp] = useState(false);
 

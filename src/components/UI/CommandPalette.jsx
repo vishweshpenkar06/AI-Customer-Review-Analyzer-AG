@@ -49,15 +49,15 @@ export default function CommandPalette({ open, onClose, onAction }) {
 
   useEffect(() => {
     if (open) {
-      setQuery('');
+      setQuery(''); // eslint-disable-line react-hooks/set-state-in-effect
       setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 50);
     }
-  }, [open]); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [open]);
 
   useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]); // eslint-disable-line react-hooks/set-state-in-effect
+    setSelectedIndex(0); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [query]);
 
   useEffect(() => {
     if (!open) return;

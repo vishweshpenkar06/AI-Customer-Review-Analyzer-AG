@@ -78,7 +78,7 @@ export default function Dashboard() {
   const heatmapData = getHeatmapData();
 
   // Calculate trends (compare last 7 days vs previous 7 days)
-  const now = Date.now();
+  const now = Date.now(); // eslint-disable-line react-hooks/purity
   const getTrend = () => {
     if (!analyses.length) return 0;
     const week = 7 * 24 * 60 * 60 * 1000;

@@ -17,7 +17,7 @@ export default function AutoResponder() {
     const pendingReview = reviews.find(r => r.starRating && r.starRating <= 3 && !draftQueue.some(d => d.reviewId === r.id));
     
     if (pendingReview) {
-      setDraftingBackground(true);
+      setDraftingBackground(true); // eslint-disable-line react-hooks/set-state-in-effect
       generateResponseDraft(pendingReview.rawText, 'Apologetic', user?.businessName || 'Business', user?.industry || 'General')
         .then(draftText => {
           addToDraftQueue({ reviewId: pendingReview.id, draftText, reviewRef: pendingReview });
@@ -25,7 +25,7 @@ export default function AutoResponder() {
         .catch(console.error)
         .finally(() => setDraftingBackground(false));
     }
-  }, [reviews, draftQueue, draftingBackground]); // eslint-disable-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
+  }, [reviews, draftQueue, draftingBackground]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleAction = (draftId, action) => {
     // Swipe interaction

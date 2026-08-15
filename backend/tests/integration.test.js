@@ -72,7 +72,6 @@ async function run() {
     if (!res.token) throw new Error('No token returned');
     token = res.token;
     userId = res.user.id;
-    businessId = res.user.business_id;
   });
 
   // 3. Login
