@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { useReviews } from '../../context/ReviewContext';
 
 // SVG icons
 const icons = {
@@ -59,8 +58,12 @@ export default function Sidebar() {
   }, []);
 
   // Close mobile menu on navigation
+  const prevPath = useRef(location.pathname);
   useEffect(() => {
-    setMobileOpen(false);
+    if (prevPath.current !== location.pathname) {
+      setMobileOpen(false);
+      prevPath.current = location.pathname;
+    }
   }, [location.pathname]);
 
   const links = [

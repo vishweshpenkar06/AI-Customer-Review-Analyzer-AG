@@ -34,7 +34,7 @@ export default function BriefingSettings() {
       );
       briefingScheduler.sendNotification(briefing);
       toast.success('Test briefing sent! Check notifications.');
-    } catch (e) {
+    } catch {
       toast.error('Failed to send test briefing.');
     } finally {
       setTestLoading(false);

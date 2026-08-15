@@ -18,7 +18,7 @@ export default function BusinessSwitcher() {
     try {
       const { businesses: list } = await businessesAPI.list();
       setBusinesses(list);
-    } catch (err) {
+    } catch {
       toast.error('Failed to load businesses');
     } finally {
       setLoading(false);
