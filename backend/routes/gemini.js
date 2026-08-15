@@ -6,9 +6,7 @@ const router = Router();
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
 
-// Rate limiting for Gemini calls
-const callQueue = [];
-let processing = false;
+
 
 async function callGemini(prompt, systemInstruction = null) {
   if (!GEMINI_API_KEY) throw new Error('GEMINI_API_KEY not configured');
@@ -94,7 +92,7 @@ router.post('/briefing', authenticate, async (req, res) => {
 
     const text = await callGemini(prompt, "You are a brilliant C-suite Chief of Staff.");
     res.json({ briefing: text.trim() });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Briefing failed' });
   }
 });
@@ -102,7 +100,7 @@ router.post('/briefing', authenticate, async (req, res) => {
 // Agent 3: Response Drafter
 router.post('/draft', authenticate, async (req, res) => {
   try {
-    const { reviewText, tone, businessName, industry } = req.body;
+    const { reviewText, tone, businessName } = req.body;
 
     const prompt = `
     Write a ${tone || 'Professional'} response to this customer review for ${businessName || 'the business'}.
@@ -113,7 +111,7 @@ router.post('/draft', authenticate, async (req, res) => {
 
     const text = await callGemini(prompt, "You are an expert customer success communication agent.");
     res.json({ draft: text.trim() });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Drafting failed' });
   }
 });
@@ -163,7 +161,7 @@ router.post('/custom', authenticate, async (req, res) => {
     const rawRes = await callGemini(prompt, "You are an expert business analyst. Return JSON only.");
     const parsed = cleanJSON(rawRes);
     res.json({ result: parsed });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Custom analysis failed' });
   }
 });

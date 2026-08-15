@@ -36,7 +36,7 @@ router.get('/', authenticate, async (req, res) => {
     }));
 
     res.json({ analyses });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch analyses' });
   }
 });
@@ -118,7 +118,7 @@ router.post('/bulk', authenticate, async (req, res) => {
     );
 
     res.json({ count: result.rowCount });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to bulk add analyses' });
   }
 });

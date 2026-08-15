@@ -151,7 +151,7 @@ router.get('/me', authenticate, async (req, res) => {
     }
 
     res.json({ user: result.rows[0] });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to get user' });
   }
 });
@@ -262,7 +262,7 @@ router.put('/me', authenticate, async (req, res) => {
     );
 
     res.json({ user: result.rows[0] });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to update user' });
   }
 });

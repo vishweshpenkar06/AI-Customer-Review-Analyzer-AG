@@ -17,7 +17,7 @@ router.get('/', authenticate, async (req, res) => {
     );
 
     res.json({ businesses: result.rows });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch businesses' });
   }
 });
@@ -83,7 +83,7 @@ router.put('/:id', authenticate, async (req, res) => {
     );
 
     res.json({ business: result.rows[0] });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to update business' });
   }
 });
@@ -113,7 +113,7 @@ router.get('/:id/members', authenticate, async (req, res) => {
     );
 
     res.json({ members: result.rows });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch members' });
   }
 });
@@ -202,7 +202,7 @@ router.put('/:id/members/:userId', authenticate, async (req, res) => {
     );
 
     res.json({ message: 'Role updated' });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to update role' });
   }
 });
@@ -245,7 +245,7 @@ router.delete('/:id/members/:userId', authenticate, async (req, res) => {
     );
 
     res.json({ message: 'Member removed' });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to remove member' });
   }
 });
@@ -266,7 +266,7 @@ router.delete('/:id', authenticate, async (req, res) => {
 
     await pool.query('DELETE FROM businesses WHERE id = $1', [id]);
     res.json({ message: 'Business deleted' });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to delete business' });
   }
 });

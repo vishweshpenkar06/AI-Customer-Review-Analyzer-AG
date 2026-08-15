@@ -38,7 +38,7 @@ router.get('/', authenticate, async (req, res) => {
     }));
 
     res.json({ reviews });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to fetch reviews' });
   }
 });
@@ -103,7 +103,7 @@ router.delete('/:id', authenticate, async (req, res) => {
       [req.params.id, businessId]
     );
     res.json({ message: 'Deleted' });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to delete review' });
   }
 });
@@ -116,7 +116,7 @@ router.delete('/', authenticate, async (req, res) => {
     await pool.query('DELETE FROM ai_analyses WHERE business_id = $1', [businessId]);
     await pool.query('DELETE FROM responses WHERE business_id = $1', [businessId]);
     res.json({ message: 'All data deleted' });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed to delete data' });
   }
 });

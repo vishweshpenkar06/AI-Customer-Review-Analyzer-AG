@@ -125,11 +125,7 @@ db.exec(`
 export const pool = {
   query: (sql, params = []) => {
     // Convert PostgreSQL-style $1, $2 placeholders to ? placeholders
-    let idx = 0;
-    const convertedSql = sql.replace(/\$(\d+)/g, () => {
-      idx++;
-      return '?';
-    });
+    const convertedSql = sql.replace(/\$(\d+)/g, () => '?');
     
     // Check if it's a SELECT query
     const trimmedSql = convertedSql.trim().toUpperCase();

@@ -79,7 +79,7 @@ app.get('/api/health', (req, res) => {
 app.use(errorLogger);
 
 // Error handling middleware
-app.use((err, req, res, next) => {
+app.use((err, req, res) => {
   const statusCode = err.statusCode || 500;
   res.status(statusCode).json({
     error: process.env.NODE_ENV === 'production'
