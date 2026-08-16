@@ -7,7 +7,7 @@
     "start": "node server.js",
     "migrate": "node migrate.js",
     "seed": "node seed.js",
-    "test:integration": "node tests/integration.test.js"
+    "test:integration": "node test/integration.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

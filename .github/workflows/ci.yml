@@ -31,9 +31,7 @@ jobs:
         run: npx vitest run
 
       - name: Install backend dependencies
-        run: cd backend && npm ci
+        run: cd backend && npm install
 
       - name: Backend integration test
-        run: cd backend && node tests/integration.test.js
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: cd backend && node test/integration.test.js
