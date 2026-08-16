@@ -1,25 +1,22 @@
 // V6 Enterprise AI Service — Multi-Provider with Auto-Fallback
 // Primary: Backend proxy (Gemini via server)
-// Fallback: HuggingFace free tier (direct from browser)
+// Fallback: HuggingFace free tier (proxied through backend)
 // Last resort: Neutral fallback
 
 import { geminiAPI } from './api';
 import { unifiedAI, FREE_MODELS } from './unifiedAI';
 
-let huggingfaceConfigured = false;
+let huggingfaceAvailable = false;
 
-// Initialize HuggingFace fallback
-export function initHuggingFace(apiKey) {
-  if (apiKey) {
-    unifiedAI.init({ huggingfaceKey: apiKey });
-    huggingfaceConfigured = true;
-    localStorage.setItem('hf_api_key', apiKey);
+// Check if HuggingFace is configured server-side
+async function checkHuggingFace() {
+  try {
+    await unifiedAI.chat('chat', [{ role: 'user', content: 'ping' }]);
+    huggingfaceAvailable = true;
+  } catch {
+    huggingfaceAvailable = false;
   }
 }
-
-// Auto-load from localStorage
-const storedHFKey = localStorage.getItem('hf_api_key');
-if (storedHFKey) initHuggingFace(storedHFKey);
 
 // --- Token Usage Tracking ---
 const USAGE_KEY = 'reviewiq_token_usage';
@@ -29,16 +26,14 @@ const getUsage = () => {
 };
 export const getTokenUsage = () => getUsage();
 
-// API key management
-export const hasApiKey = () => true; // Backend proxy or HuggingFace
-export const getStoredApiKey = () => localStorage.getItem('hf_api_key') || '';
-export const saveApiKey = (key) => {
-  initHuggingFace(key);
-};
+// API key management — ponytail: HuggingFace key is server-side only now
+export const hasApiKey = () => true;
+export const getStoredApiKey = () => '';
+export const saveApiKey = () => {}; // no-op — key lives in server env
 
 // Get active provider info
 export function getActiveProvider() {
-  if (huggingfaceConfigured) {
+  if (huggingfaceAvailable) {
     return unifiedAI.getProviderInfo() || { name: 'HuggingFace', model: 'Free Tier', tier: 'Free' };
   }
   return { name: 'Backend Proxy', model: 'Gemini 1.5 Flash', tier: 'Server' };
@@ -50,7 +45,7 @@ async function withFallback(task, backendCall, fallbackCall) {
     return await backendCall();
   } catch (backendError) {
     console.warn(`Backend failed, trying HuggingFace:`, backendError.message);
-    if (huggingfaceConfigured) {
+    if (huggingfaceAvailable) {
       try {
         return await fallbackCall();
       } catch (hfError) {
@@ -61,9 +56,7 @@ async function withFallback(task, backendCall, fallbackCall) {
   }
 }
 
-// -------------------------------------------------------------
 // AGENT 1: The Analyst (Batch Ingestion & Tagging)
-// -------------------------------------------------------------
 export async function analyzeReviewBatch(reviews, industry, onProgress) {
   const results = [];
   const BATCH_SIZE = 5;
@@ -95,9 +88,7 @@ export async function analyzeReviewBatch(reviews, industry, onProgress) {
   return results;
 }
 
-// -------------------------------------------------------------
 // AGENT 2: The Executive Recon (Daily Briefings)
-// -------------------------------------------------------------
 export async function generateExecutiveBriefing(stats, reviewsData) {
   return withFallback(
     'briefing',
@@ -112,9 +103,7 @@ export async function generateExecutiveBriefing(stats, reviewsData) {
   ).catch(() => "Executive Briefing unavailable. System analyzing data...");
 }
 
-// -------------------------------------------------------------
 // AGENT 3: The Drafter (Auto-Responder Queue)
-// -------------------------------------------------------------
 export async function generateResponseDraft(reviewText, tone = 'Professional', businessName, industry) {
   return withFallback(
     'drafting',
@@ -129,9 +118,7 @@ export async function generateResponseDraft(reviewText, tone = 'Professional', b
   );
 }
 
-// -------------------------------------------------------------
 // AGENT 4: The Database Oracle (RAG Chat)
-// -------------------------------------------------------------
 export async function chatWithDatabase(query, reviews, chatHistory) {
   return withFallback(
     'chat',
@@ -154,9 +141,7 @@ export async function chatWithDatabase(query, reviews, chatHistory) {
   );
 }
 
-// -------------------------------------------------------------
 // AGENT 5: Custom Analysis Templates
-// -------------------------------------------------------------
 export async function analyzeWithTemplate(reviewText, template, industry) {
   return withFallback(
     'custom',
@@ -175,18 +160,16 @@ export async function analyzeWithTemplate(reviewText, template, industry) {
   );
 }
 
-// -------------------------------------------------------------
 // General Utilities
-// -------------------------------------------------------------
 export async function testApiKey() {
-  // Test HuggingFace directly
-  if (huggingfaceConfigured) {
-    try {
-      await unifiedAI.chat('chat', [{ role: 'user', content: 'Reply pong' }]);
-      return true;
-    } catch { return false; }
-  }
-  // Test backend proxy
+  // Test HuggingFace (proxied through backend)
+  try {
+    await unifiedAI.chat('chat', [{ role: 'user', content: 'Reply pong' }]);
+    huggingfaceAvailable = true;
+    return true;
+  } catch { /* not configured or failed */ }
+
+  // Test backend Gemini proxy
   try {
     const { valid } = await geminiAPI.testKey();
     return valid;
@@ -197,5 +180,4 @@ export async function testApiKey() {
 
 export const generateResponse = generateResponseDraft;
 
-// Export model info for Settings page
 export { FREE_MODELS };

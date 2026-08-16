@@ -1,49 +1,38 @@
-// HuggingFace Inference Provider - Free tier with OpenAI-compatible API
+// HuggingFace Inference Provider - proxied through backend to keep API key server-side
 // Models: DeepSeek-R1, Llama-3.1, Mistral, Phi-3, Qwen2.5
 
-const HF_API_URL = 'https://router.huggingface.co/v1/chat/completions';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 
 export class HuggingFaceProvider {
-  constructor(apiKey) {
-    this.apiKey = apiKey;
-    this.baseUrl = HF_API_URL;
-  }
+  // ponytail: apiKey param kept for interface compat but ignored — key lives on server
+  constructor() {}
 
   async chatCompletion(model, messages, options = {}) {
     const { temperature = 0.7, maxTokens = 1024, systemPrompt } = options;
 
-    const fullMessages = systemPrompt
-      ? [{ role: 'system', content: systemPrompt }, ...messages]
-      : messages;
-
-    const response = await fetch(this.baseUrl, {
+    const token = localStorage.getItem('reviewiq_token');
+    const res = await fetch(`${API_BASE}/huggingface/chat`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${this.apiKey}`,
         'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({
-        model,
-        messages: fullMessages,
-        temperature,
-        max_tokens: maxTokens,
-        stream: false,
-      }),
+      credentials: 'include',
+      body: JSON.stringify({ model, messages, temperature, max_tokens: maxTokens, systemPrompt }),
     });
 
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error?.message || `HuggingFace API error: ${response.status}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `HuggingFace proxy error: ${res.status}`);
     }
 
-    const data = await response.json();
-    return data.choices?.[0]?.message?.content || '';
+    const data = await res.json();
+    return data.content || '';
   }
 }
 
 // Available free models on HuggingFace
 export const FREE_MODELS = {
-  // Best for reasoning and analysis
   'deepseek-r1': {
     id: 'deepseek-ai/DeepSeek-R1',
     name: 'DeepSeek R1',
@@ -51,7 +40,6 @@ export const FREE_MODELS = {
     maxTokens: 4096,
     strengths: ['reasoning', 'analysis', 'math', 'code'],
   },
-  // Best for general chat
   'llama-3.1': {
     id: 'meta-llama/Llama-3.1-8B-Instruct',
     name: 'Llama 3.1 8B',
@@ -59,7 +47,6 @@ export const FREE_MODELS = {
     maxTokens: 2048,
     strengths: ['chat', 'summarization', 'general'],
   },
-  // Best for creative writing
   'mistral': {
     id: 'mistralai/Mistral-7B-Instruct-v0.3',
     name: 'Mistral 7B',
@@ -67,7 +54,6 @@ export const FREE_MODELS = {
     maxTokens: 2048,
     strengths: ['creative', 'drafting', 'concise'],
   },
-  // Best for code and technical
   'phi-3': {
     id: 'microsoft/Phi-3-mini-128k-instruct',
     name: 'Phi-3 Mini',
@@ -75,7 +61,6 @@ export const FREE_MODELS = {
     maxTokens: 2048,
     strengths: ['code', 'technical', 'data'],
   },
-  // Best for multilingual
   'qwen2.5': {
     id: 'Qwen/Qwen2.5-7B-Instruct',
     name: 'Qwen 2.5 7B',
@@ -87,9 +72,9 @@ export const FREE_MODELS = {
 
 // Task-specific model recommendations
 export const TASK_MODELS = {
-  sentiment: 'deepseek-r1',      // Best at understanding nuance
-  briefing: 'llama-3.1',        // Good at structured output
-  drafting: 'mistral',           // Creative writing
-  chat: 'deepseek-r1',          // Best reasoning for Q&A
-  custom: 'llama-3.1',          // General purpose
+  sentiment: 'deepseek-r1',
+  briefing: 'llama-3.1',
+  drafting: 'mistral',
+  chat: 'deepseek-r1',
+  custom: 'llama-3.1',
 };
