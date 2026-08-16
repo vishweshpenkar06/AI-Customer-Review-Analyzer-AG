@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
-import { saveApiKey, getStoredApiKey, testApiKey, getActiveProvider } from '../services/geminiService';
+import { getActiveProvider } from '../services/geminiService';
 import { FREE_MODELS } from '../services/huggingface';
 import BriefingSettings from '../components/BriefingSettings';
 import { Modal } from '../components/UI/Modal';
@@ -20,9 +20,6 @@ export default function Settings() {
     industry: user?.industry || 'Other',
     location: user?.location || '',
   });
-  const [apiKey, setApiKey] = useState(getStoredApiKey());
-  const [showKey, setShowKey] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [deleteModal, setDeleteModal] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -57,25 +54,6 @@ export default function Settings() {
       toast.success('Profile saved!');
       setSaving(false);
     }, 400);
-  };
-
-  const handleSaveKey = () => {
-    saveApiKey(apiKey);
-    toast.success('API key saved!');
-  };
-
-  const handleTestKey = async () => {
-    if (!apiKey) { toast.error('Enter an API key first.'); return; }
-    saveApiKey(apiKey);
-    setTesting(true);
-    try {
-      await testApiKey();
-      toast.success('✅ API key is working!');
-    } catch (e) {
-      toast.error(`❌ Invalid key: ${e.message}`);
-    } finally {
-      setTesting(false);
-    }
   };
 
   const handleDeleteAll = () => {
@@ -204,15 +182,13 @@ export default function Settings() {
         <div className="card" style={{ padding: '28px' }}>
           <h3 style={{ marginBottom: '8px' }}>AI Provider</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
-            ReviewIQ supports multiple AI providers. HuggingFace offers a generous free tier with no credit card required.
+            ReviewIQ supports multiple AI providers. All API keys are stored server-side and never exposed to the browser.
           </p>
 
-          {/* Active Provider Status */}
           <div className="alert alert-info" style={{ marginBottom: '20px' }}>
             Active provider: <strong>{getActiveProvider().name}</strong> ({getActiveProvider().model})
           </div>
 
-          {/* HuggingFace Config */}
           <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-elevated)', marginBottom: '20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
               <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#FFD21E', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.8rem' }}>HF</div>
@@ -221,43 +197,24 @@ export default function Settings() {
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>DeepSeek R1, Llama 3.1, Mistral, and more</p>
               </div>
             </div>
-
-            <div className="alert alert-success" style={{ marginBottom: '12px', fontSize: '0.85rem' }}>
-              ✅ Free tier includes: No credit card required · Generous rate limits · Access to top open-source models
-            </div>
-
-            <div className="form-group" style={{ marginBottom: '12px' }}>
-              <label className="form-label">HuggingFace API Token</label>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type={showKey ? 'text' : 'password'}
-                  className="form-input"
-                  placeholder="hf_..."
-                  value={apiKey}
-                  onChange={e => setApiKey(e.target.value)}
-                />
-                <button className="btn btn-secondary btn-sm" onClick={() => setShowKey(!showKey)} style={{ whiteSpace: 'nowrap' }}>
-                  {showKey ? 'Hide' : 'Show'}
-                </button>
-              </div>
-            </div>
-
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
-              Get your free token at{' '}
-              <a href="https://huggingface.co/settings/tokens/new?ownUserPermissions=inference.serverless.write&tokenType=fineGrained" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--info)', fontWeight: 600 }}>
-                huggingface.co/settings/tokens →
-              </a>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
+              HuggingFace API key is configured server-side by the administrator via the <code>HUGGINGFACE_API_KEY</code> environment variable.
             </p>
-
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button className="btn btn-primary" onClick={handleSaveKey}>Save Token</button>
-              <button className="btn btn-secondary" onClick={handleTestKey} disabled={testing}>
-                {testing ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Testing…</> : '🔌 Test Connection'}
-              </button>
-            </div>
           </div>
 
-          {/* Available Models */}
+          <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-elevated)', marginBottom: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+              <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--gradient-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.8rem', color: 'white' }}>G</div>
+              <div>
+                <h4 style={{ fontSize: '0.95rem', margin: 0 }}>Google Gemini (Server Proxy)</h4>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>Primary AI — Gemini 1.5 Flash</p>
+              </div>
+            </div>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0 }}>
+              Gemini API key is configured server-side via the <code>GEMINI_API_KEY</code> environment variable.
+            </p>
+          </div>
+
           <div style={{ marginBottom: '20px' }}>
             <h4 style={{ fontSize: '0.95rem', marginBottom: '12px' }}>Available Free Models</h4>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px' }}>
@@ -492,13 +449,13 @@ export default function Settings() {
                 const backup = {
                   version: 1,
                   exportedAt: new Date().toISOString(),
-                  reviews: JSON.parse(localStorage.getItem('v3_reviews') || '[]'),
-                  analyses: JSON.parse(localStorage.getItem('v3_analyses') || '[]'),
-                  responses: JSON.parse(localStorage.getItem('v3_responses') || '[]'),
-                  chatHistory: JSON.parse(localStorage.getItem('v3_chatHistory') || '[]'),
-                  draftQueue: JSON.parse(localStorage.getItem('v3_draftQueue') || '[]'),
-                  executiveBriefing: localStorage.getItem('v3_execBrief') || '',
-                  user: JSON.parse(localStorage.getItem('reviewiq_user') || 'null'),
+                  reviews,
+                  analyses,
+                  responses,
+                  chatHistory,
+                  draftQueue: [],
+                  executiveBriefing: '',
+                  user,
                 };
                 const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
@@ -528,32 +485,28 @@ export default function Settings() {
                   const file = e.target.files[0];
                   if (!file) return;
                   const reader = new FileReader();
-                  reader.onload = (ev) => {
+                  reader.onload = async (ev) => {
                     try {
                       const backup = JSON.parse(ev.target.result);
                       if (!backup.version || !backup.reviews) {
                         toast.error('Invalid backup file format.');
                         return;
                       }
-                      // Merge reviews (avoid duplicates by ID)
-                      const existingReviews = JSON.parse(localStorage.getItem('v3_reviews') || '[]');
-                      const existingIds = new Set(existingReviews.map(r => r.id));
+                      // ponytail: addReviews/addAnalysis go through the backend API.
+                      // Dedup is handled server-side by review_id UNIQUE constraint.
+                      const existingIds = new Set(reviews.map(r => r.id));
                       const newReviews = backup.reviews.filter(r => !existingIds.has(r.id));
-                      localStorage.setItem('v3_reviews', JSON.stringify([...existingReviews, ...newReviews]));
+                      if (newReviews.length) {
+                        await addReviews(newReviews);
+                      }
 
-                      // Merge analyses
-                      const existingAnalyses = JSON.parse(localStorage.getItem('v3_analyses') || '[]');
-                      const existingAnalysisIds = new Set(existingAnalyses.map(a => a.reviewId));
-                      const newAnalyses = backup.analyses.filter(a => !existingAnalysisIds.has(a.reviewId));
-                      localStorage.setItem('v3_analyses', JSON.stringify([...existingAnalyses, ...newAnalyses]));
+                      const existingAnalysisIds = new Set(analyses.map(a => a.reviewId));
+                      const newAnalyses = (backup.analyses || []).filter(a => !existingAnalysisIds.has(a.reviewId));
+                      for (const a of newAnalyses) {
+                        await addAnalysis(a);
+                      }
 
-                      // Merge responses
-                      const existingResponses = JSON.parse(localStorage.getItem('v3_responses') || '[]');
-                      const newResponses = backup.responses || [];
-                      localStorage.setItem('v3_responses', JSON.stringify([...existingResponses, ...newResponses]));
-
-                      toast.success(`Restored ${newReviews.length} new reviews, ${newAnalyses.length} new analyses.`);
-                      setTimeout(() => window.location.reload(), 1000);
+                      toast.success(`Restored ${newReviews.length} reviews, ${newAnalyses.length} analyses.`);
                     } catch {
                       toast.error('Failed to parse backup file.');
                     }
@@ -561,7 +514,7 @@ export default function Settings() {
                   reader.readAsText(file);
                 }}
               />
-              <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => {
+              <button className="btn btn-secondary" style={{ width: '100%' }} onClick={async () => {
                 document.getElementById('restore-file-input').click();
               }}>
                 Import Backup

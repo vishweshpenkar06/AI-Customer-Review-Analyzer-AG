@@ -23,6 +23,9 @@ dist-ssr
 *.db-wal
 *.db-shm
 
+# Agent tooling output
+.mimocode
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
