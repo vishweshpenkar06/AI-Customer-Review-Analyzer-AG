@@ -19,7 +19,6 @@ import { syncAll } from './services/reviewSync.js';
 import { runBriefings } from './services/briefingService.js';
 
 const app = express();
-const PORT = process.env.PORT || 3001;
 
 // Security middleware
 app.use(helmet());
@@ -87,8 +86,10 @@ app.use('/api/briefings', briefingRoutes);
 app.use('/api/alerts', alertRoutes);
 
 // ponytail: simple setInterval cron — swap for node-cron if you need cron expressions
-const SYNC_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
-setInterval(async () => {
+// Only run crons when this file is the entry point (not imported by tests)
+if (process.argv[1]?.endsWith('server.js')) {
+  const SYNC_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+  setInterval(async () => {
   try {
     const results = await syncAll();
     if (results.length) {
@@ -131,6 +132,7 @@ setInterval(async () => {
     }));
   }
 }, BRIEFING_INTERVAL_MS);
+}
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -161,6 +163,7 @@ app.use((req, res) => {
 
 // Start server
 async function start() {
+  const PORT = process.env.PORT || 3001;
   try {
     pool.query('SELECT 1');
     console.log(JSON.stringify({
@@ -189,4 +192,9 @@ async function start() {
   }
 }
 
-start();
+export { app };
+
+// ponytail: only start listening when run directly (not imported by tests)
+if (process.argv[1]?.endsWith('server.js')) {
+  start();
+}

@@ -8,6 +8,7 @@
     "build": "vite build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:integration": "node --test backend/test/*.test.js",
     "lint": "eslint .",
     "preview": "vite preview"
   },

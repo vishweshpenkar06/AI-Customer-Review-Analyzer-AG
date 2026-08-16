@@ -5,171 +5,184 @@ import { dirname, join } from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const DB_PATH = process.env.DB_PATH || join(__dirname, 'reviewiq.db');
+// ponytail: lazy init — read DB_PATH at first use so tests can set it before import
+let _db;
+function getDb() {
+  if (!_db) {
+    const DB_PATH = process.env.DB_PATH || join(__dirname, 'reviewiq.db');
+    _db = new Database(DB_PATH);
+    _db.pragma('journal_mode = WAL');
+    _db.pragma('foreign_keys = ON');
+  }
+  return _db;
+}
 
-const db = new Database(DB_PATH);
+// Create tables on first access
+let _initialized = false;
+function ensureTables() {
+  if (_initialized) return;
+  _initialized = true;
+  const db = getDb();
 
-// Enable WAL mode for better performance
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      email TEXT UNIQUE NOT NULL,
+      password_hash TEXT NOT NULL,
+      business_name TEXT DEFAULT 'My Business',
+      industry TEXT DEFAULT 'Other',
+      location TEXT DEFAULT '',
+      subscription_tier TEXT DEFAULT 'free',
+      onboarding_complete INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
 
-// Create tables
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    email TEXT UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
-    business_name TEXT DEFAULT 'My Business',
-    industry TEXT DEFAULT 'Other',
-    location TEXT DEFAULT '',
-    subscription_tier TEXT DEFAULT 'free',
-    onboarding_complete INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT (datetime('now')),
-    updated_at TEXT DEFAULT (datetime('now'))
-  );
+    CREATE TABLE IF NOT EXISTS businesses (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      industry TEXT DEFAULT 'Other',
+      location TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
 
-  CREATE TABLE IF NOT EXISTS businesses (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    industry TEXT DEFAULT 'Other',
-    location TEXT DEFAULT '',
-    created_at TEXT DEFAULT (datetime('now')),
-    updated_at TEXT DEFAULT (datetime('now'))
-  );
+    CREATE TABLE IF NOT EXISTS business_members (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role TEXT DEFAULT 'member' CHECK (role IN ('owner', 'admin', 'member')),
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(business_id, user_id)
+    );
 
-  CREATE TABLE IF NOT EXISTS business_members (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    role TEXT DEFAULT 'member' CHECK (role IN ('owner', 'admin', 'member')),
-    created_at TEXT DEFAULT (datetime('now')),
-    UNIQUE(business_id, user_id)
-  );
+    CREATE TABLE IF NOT EXISTS reviews (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      raw_text TEXT NOT NULL,
+      source TEXT DEFAULT 'manual',
+      author_name TEXT,
+      star_rating INTEGER CHECK (star_rating >= 1 AND star_rating <= 5),
+      review_date TEXT DEFAULT (date('now')),
+      external_id TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(business_id, source, external_id)
+    );
 
-  CREATE TABLE IF NOT EXISTS reviews (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-    raw_text TEXT NOT NULL,
-    source TEXT DEFAULT 'manual',
-    author_name TEXT,
-    star_rating INTEGER CHECK (star_rating >= 1 AND star_rating <= 5),
-    review_date TEXT DEFAULT (date('now')),
-    external_id TEXT,
-    created_at TEXT DEFAULT (datetime('now')),
-    UNIQUE(business_id, source, external_id)
-  );
+    CREATE TABLE IF NOT EXISTS ai_analyses (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      review_id TEXT NOT NULL UNIQUE REFERENCES reviews(id) ON DELETE CASCADE,
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      sentiment_score INTEGER CHECK (sentiment_score >= 0 AND sentiment_score <= 100),
+      sentiment_label TEXT CHECK (sentiment_label IN ('positive', 'neutral', 'negative')),
+      themes TEXT DEFAULT '[]',
+      emotions TEXT DEFAULT '[]',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
 
-  CREATE TABLE IF NOT EXISTS ai_analyses (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    review_id TEXT NOT NULL UNIQUE REFERENCES reviews(id) ON DELETE CASCADE,
-    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-    sentiment_score INTEGER CHECK (sentiment_score >= 0 AND sentiment_score <= 100),
-    sentiment_label TEXT CHECK (sentiment_label IN ('positive', 'neutral', 'negative')),
-    themes TEXT DEFAULT '[]',
-    emotions TEXT DEFAULT '[]',
-    created_at TEXT DEFAULT (datetime('now'))
-  );
+    CREATE TABLE IF NOT EXISTS responses (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      review_id TEXT NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      response_text TEXT NOT NULL,
+      tone TEXT DEFAULT 'Professional',
+      status TEXT DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'sent')),
+      created_at TEXT DEFAULT (datetime('now'))
+    );
 
-  CREATE TABLE IF NOT EXISTS responses (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    review_id TEXT NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
-    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-    response_text TEXT NOT NULL,
-    tone TEXT DEFAULT 'Professional',
-    status TEXT DEFAULT 'draft' CHECK (status IN ('draft', 'approved', 'sent')),
-    created_at TEXT DEFAULT (datetime('now'))
-  );
+    CREATE TABLE IF NOT EXISTS draft_queue (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      review_id TEXT NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
+      draft_text TEXT NOT NULL,
+      tone TEXT DEFAULT 'Professional',
+      status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+      generated_at TEXT DEFAULT (datetime('now'))
+    );
 
-  CREATE TABLE IF NOT EXISTS draft_queue (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-    review_id TEXT NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
-    draft_text TEXT NOT NULL,
-    tone TEXT DEFAULT 'Professional',
-    status TEXT DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
-    generated_at TEXT DEFAULT (datetime('now'))
-  );
+    CREATE TABLE IF NOT EXISTS chat_history (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+      text TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
 
-  CREATE TABLE IF NOT EXISTS chat_history (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
-    role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
-    text TEXT NOT NULL,
-    created_at TEXT DEFAULT (datetime('now'))
-  );
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(user_id)
+    );
 
-  CREATE TABLE IF NOT EXISTS password_resets (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    token TEXT NOT NULL,
-    expires_at TEXT NOT NULL,
-    used INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT (datetime('now')),
-    UNIQUE(user_id)
-  );
+    CREATE TABLE IF NOT EXISTS sync_config (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
+      platform TEXT NOT NULL CHECK (platform IN ('google', 'yelp')),
+      api_key TEXT NOT NULL,
+      external_id TEXT NOT NULL,
+      sync_interval_minutes INTEGER DEFAULT 360,
+      last_sync_at TEXT,
+      enabled INTEGER DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
 
-  CREATE TABLE IF NOT EXISTS sync_config (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    business_id TEXT NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
-    platform TEXT NOT NULL CHECK (platform IN ('google', 'yelp')),
-    api_key TEXT NOT NULL,
-    external_id TEXT NOT NULL,
-    sync_interval_minutes INTEGER DEFAULT 360,
-    last_sync_at TEXT,
-    enabled INTEGER DEFAULT 1,
-    created_at TEXT DEFAULT (datetime('now')),
-    updated_at TEXT DEFAULT (datetime('now'))
-  );
+    CREATE TABLE IF NOT EXISTS briefing_config (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
+      enabled INTEGER DEFAULT 0,
+      frequency TEXT DEFAULT 'daily' CHECK (frequency IN ('daily', 'weekly')),
+      time_of_day TEXT DEFAULT '09:00',
+      day_of_week INTEGER DEFAULT 1,
+      email_to TEXT,
+      last_sent_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
 
-  CREATE TABLE IF NOT EXISTS briefing_config (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    business_id TEXT NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
-    enabled INTEGER DEFAULT 0,
-    frequency TEXT DEFAULT 'daily' CHECK (frequency IN ('daily', 'weekly')),
-    time_of_day TEXT DEFAULT '09:00',
-    day_of_week INTEGER DEFAULT 1,
-    email_to TEXT,
-    last_sent_at TEXT,
-    created_at TEXT DEFAULT (datetime('now')),
-    updated_at TEXT DEFAULT (datetime('now'))
-  );
+    CREATE TABLE IF NOT EXISTS alert_config (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
+      enabled INTEGER DEFAULT 0,
+      threshold_score INTEGER DEFAULT 30,
+      webhook_url TEXT,
+      email_to TEXT,
+      last_triggered_at TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
 
-  CREATE TABLE IF NOT EXISTS alert_config (
-    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
-    business_id TEXT NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
-    enabled INTEGER DEFAULT 0,
-    threshold_score INTEGER DEFAULT 30,
-    webhook_url TEXT,
-    email_to TEXT,
-    last_triggered_at TEXT,
-    created_at TEXT DEFAULT (datetime('now')),
-    updated_at TEXT DEFAULT (datetime('now'))
-  );
-`);
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_reviews_business ON reviews(business_id);
+    CREATE INDEX IF NOT EXISTS idx_reviews_date ON reviews(review_date);
+    CREATE INDEX IF NOT EXISTS idx_analyses_review ON ai_analyses(review_id);
+    CREATE INDEX IF NOT EXISTS idx_analyses_business ON ai_analyses(business_id);
+    CREATE INDEX IF NOT EXISTS idx_responses_review ON responses(review_id);
+    CREATE INDEX IF NOT EXISTS idx_chat_history_business ON chat_history(business_id);
+    CREATE INDEX IF NOT EXISTS idx_business_members_user ON business_members(user_id);
+    CREATE INDEX IF NOT EXISTS idx_business_members_business ON business_members(business_id);
+    CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
+  `);
+}
 
-// Create indexes
-db.exec(`
-  CREATE INDEX IF NOT EXISTS idx_reviews_business ON reviews(business_id);
-  CREATE INDEX IF NOT EXISTS idx_reviews_date ON reviews(review_date);
-  CREATE INDEX IF NOT EXISTS idx_analyses_review ON ai_analyses(review_id);
-  CREATE INDEX IF NOT EXISTS idx_analyses_business ON ai_analyses(business_id);
-  CREATE INDEX IF NOT EXISTS idx_responses_review ON responses(review_id);
-  CREATE INDEX IF NOT EXISTS idx_chat_history_business ON chat_history(business_id);
-  CREATE INDEX IF NOT EXISTS idx_business_members_user ON business_members(user_id);
-  CREATE INDEX IF NOT EXISTS idx_business_members_business ON business_members(business_id);
-  CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
-`);
-
-// Wrapper to match pg pool interface
+// Wrapper to match pg pool interface — lazily initializes DB + tables on first query
 export const pool = {
   query: (sql, params = []) => {
+    ensureTables();
+    const db = getDb();
     // Convert PostgreSQL-style $1, $2 placeholders to ? placeholders
     const convertedSql = sql.replace(/\$(\d+)/g, () => '?');
-    
-    // Check if it's a SELECT query
-    const trimmedSql = convertedSql.trim().toUpperCase();
-    if (trimmedSql.startsWith('SELECT') || trimmedSql.startsWith('WITH')) {
+
+    // Check if it's a SELECT query or has RETURNING (need to get rows back)
+    const upperSql = convertedSql.trim().toUpperCase();
+    const needsRows = upperSql.startsWith('SELECT') || upperSql.startsWith('WITH') || upperSql.includes('RETURNING');
+    if (needsRows) {
       const rows = db.prepare(convertedSql).all(...params);
       return { rows, rowCount: rows.length };
     } else {
@@ -179,4 +192,9 @@ export const pool = {
   }
 };
 
-export default db;
+export default {
+  get prepare() { return getDb().prepare.bind(getDb()); },
+  get exec() { return getDb().exec.bind(getDb()); },
+  get pragma() { return getDb().pragma.bind(getDb()); },
+  get transaction() { return getDb().transaction.bind(getDb()); },
+};
