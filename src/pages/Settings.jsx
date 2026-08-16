@@ -13,7 +13,7 @@ const TABS = ['Profile', 'API Key', 'Review Sync', 'Briefings', 'Subscription', 
 
 export default function Settings() {
   const { user, updateUser } = useAuth();
-  const { reviews, responses, analyses, chatHistory, deleteAllData } = useReviews();
+  const { reviews, responses, analyses, chatHistory, deleteAllData, addReviews, addAnalysis } = useReviews();
   const [tab, setTab] = useState('Profile');
   const [profile, setProfile] = useState({
     businessName: user?.businessName || '',

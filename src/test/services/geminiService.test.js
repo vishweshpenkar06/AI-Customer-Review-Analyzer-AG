@@ -31,7 +31,7 @@ vi.mock('../../services/unifiedAI', () => ({
 
 // ponytail: saveApiKey test sets huggingfaceConfigured=true via module-level var.
 // Reset modules per test to prevent state leaking between tests.
-let geminiService, apiModule, unifiedModule;
+let geminiService, apiModule;
 
 async function loadModule() {
   vi.resetModules();
@@ -63,7 +63,6 @@ async function loadModule() {
   }));
   geminiService = await import('../../services/geminiService');
   apiModule = await import('../../services/api');
-  unifiedModule = await import('../../services/unifiedAI');
 }
 
 describe('geminiService', () => {
@@ -81,15 +80,13 @@ describe('geminiService', () => {
       expect(geminiService.hasApiKey()).toBe(true);
     });
 
-    it('getStoredApiKey returns stored key or empty', () => {
+    it('getStoredApiKey returns empty (key is server-side now)', () => {
       expect(geminiService.getStoredApiKey()).toBe('');
-      localStorage.setItem('hf_api_key', 'test-key');
-      expect(geminiService.getStoredApiKey()).toBe('test-key');
     });
 
-    it('saveApiKey stores key and inits HuggingFace', () => {
+    it('saveApiKey is a no-op', () => {
       geminiService.saveApiKey('hf_test_key');
-      expect(unifiedModule.unifiedAI.init).toHaveBeenCalled();
+      // No error thrown, key is not stored client-side
     });
   });
 

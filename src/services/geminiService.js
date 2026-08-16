@@ -8,16 +8,6 @@ import { unifiedAI, FREE_MODELS } from './unifiedAI';
 
 let huggingfaceAvailable = false;
 
-// Check if HuggingFace is configured server-side
-async function checkHuggingFace() {
-  try {
-    await unifiedAI.chat('chat', [{ role: 'user', content: 'ping' }]);
-    huggingfaceAvailable = true;
-  } catch {
-    huggingfaceAvailable = false;
-  }
-}
-
 // --- Token Usage Tracking ---
 const USAGE_KEY = 'reviewiq_token_usage';
 const getUsage = () => {
