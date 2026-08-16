@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { authenticate } from './auth.js';
 import { pool } from '../db.js';
-import { syncBusiness, syncAll } from '../services/reviewSync.js';
+import { syncBusiness } from '../services/reviewSync.js';
+import { encrypt } from '../services/crypto.js';
 
 const router = Router();
 
@@ -48,7 +49,7 @@ router.post('/config', authenticate, async (req, res) => {
        ON CONFLICT(business_id) DO UPDATE SET
          platform = $2, api_key = $3, external_id = $4,
          sync_interval_minutes = $5, enabled = 1, updated_at = datetime('now')`,
-      [businessId, platform, apiKey, externalId, syncIntervalMinutes || 360]
+      [businessId, platform, encrypt(apiKey), externalId, syncIntervalMinutes || 360]
     );
 
     res.json({ message: 'Sync configured' });
@@ -98,33 +99,27 @@ router.delete('/config/:businessId', authenticate, async (req, res) => {
   }
 });
 
-// Trigger manual sync for current user's business
+// Trigger manual sync for a specific business (must be a member)
 router.post('/trigger', authenticate, async (req, res) => {
   try {
-    const { rows: member } = await pool.query(
-      'SELECT business_id FROM business_members WHERE user_id = $1 LIMIT 1',
-      [req.userId]
-    );
-    if (!member.length) {
-      return res.status(400).json({ error: 'No business found' });
+    const { businessId } = req.body;
+    if (!businessId) {
+      return res.status(400).json({ error: 'businessId is required' });
     }
 
-    const result = await syncBusiness(member[0].business_id);
+    const { rows: member } = await pool.query(
+      'SELECT role FROM business_members WHERE business_id = $1 AND user_id = $2',
+      [businessId, req.userId]
+    );
+    if (!member.length) {
+      return res.status(403).json({ error: 'Not a member of this business' });
+    }
+
+    const result = await syncBusiness(businessId);
     res.json(result);
   } catch (err) {
     console.error('Manual sync error:', err);
     res.status(500).json({ error: 'Sync failed: ' + err.message });
-  }
-});
-
-// Admin: trigger sync for all businesses
-router.post('/sync-all', authenticate, async (req, res) => {
-  try {
-    const results = await syncAll();
-    res.json({ results });
-  } catch (err) {
-    console.error('Sync-all error:', err);
-    res.status(500).json({ error: 'Sync-all failed' });
   }
 });
 

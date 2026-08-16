@@ -12,6 +12,7 @@ import analysisRoutes from './routes/analyses.js';
 import geminiRoutes from './routes/gemini.js';
 import businessRoutes from './routes/businesses.js';
 import syncRoutes from './routes/sync.js';
+import huggingfaceRoutes from './routes/huggingface.js';
 import { syncAll } from './services/reviewSync.js';
 
 const app = express();
@@ -61,6 +62,16 @@ const geminiLimiter = rateLimit({
 });
 app.use('/api/gemini', geminiLimiter);
 
+// Rate limit for sync trigger (calls metered third-party APIs)
+const syncLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Sync request limit reached. Please try again later.' },
+});
+app.use('/api/sync/trigger', syncLimiter);
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/reviews', reviewRoutes);
@@ -68,6 +79,7 @@ app.use('/api/analyses', analysisRoutes);
 app.use('/api/gemini', geminiRoutes);
 app.use('/api/businesses', businessRoutes);
 app.use('/api/sync', syncRoutes);
+app.use('/api/huggingface', huggingfaceRoutes);
 
 // ponytail: simple setInterval cron — swap for node-cron if you need cron expressions
 const SYNC_INTERVAL_MS = 60 * 60 * 1000; // 1 hour

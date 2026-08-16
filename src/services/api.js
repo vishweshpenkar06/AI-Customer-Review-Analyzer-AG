@@ -79,6 +79,5 @@ export const syncAPI = {
   saveConfig: (data) => apiFetch('/sync/config', { method: 'POST', body: JSON.stringify(data) }),
   toggle: (businessId) => apiFetch(`/sync/config/${businessId}/toggle`, { method: 'PUT' }),
   deleteConfig: (businessId) => apiFetch(`/sync/config/${businessId}`, { method: 'DELETE' }),
-  trigger: () => apiFetch('/sync/trigger', { method: 'POST' }),
-  syncAll: () => apiFetch('/sync/sync-all', { method: 'POST' }),
+  trigger: (businessId) => apiFetch('/sync/trigger', { method: 'POST', body: JSON.stringify({ businessId }) }),
 };

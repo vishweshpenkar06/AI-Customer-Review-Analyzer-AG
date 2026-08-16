@@ -1,4 +1,5 @@
 import { pool } from '../db.js';
+import { decrypt } from './crypto.js';
 
 // Fetch reviews from Yelp Fusion API
 async function fetchYelpReviews(apiKey, businessId) {
@@ -17,7 +18,7 @@ async function fetchYelpReviews(apiKey, businessId) {
     authorName: r.user?.name || 'Anonymous',
     reviewDate: r.time_created?.split(' ')[0] || new Date().toISOString().split('T')[0],
     source: 'yelp',
-    externalId: r.id || `${r.user?.name}-${r.time_created}`,
+    externalId: r.id || null,
   }));
 }
 
@@ -39,25 +40,21 @@ async function fetchGoogleReviews(apiKey, placeId) {
     authorName: r.author_name || 'Anonymous',
     reviewDate: new Date(r.time * 1000).toISOString().split('T')[0],
     source: 'google',
-    externalId: r.author_name || `google-${r.time}`,
+    externalId: r.author_name ? `${r.author_name}-${r.time}` : null,
   }));
 }
 
-// Upsert reviews — skip if external_id already exists for this business
+// Upsert reviews using external_id for dedup (NULL external_ids always insert — manual reviews)
 function upsertReviews(db, businessId, reviews) {
   const insert = db.prepare(`
-    INSERT INTO reviews (business_id, raw_text, source, author_name, star_rating, review_date)
-    SELECT $1, $2, $3, $4, $5, $6
-    WHERE NOT EXISTS (
-      SELECT 1 FROM reviews
-      WHERE business_id = $1 AND author_name = $4 AND review_date = $5 AND source = $3
-    )
+    INSERT OR IGNORE INTO reviews (business_id, raw_text, source, author_name, star_rating, review_date, external_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
   `);
   let added = 0;
   const run = db.transaction((revs) => {
     for (const r of revs) {
       const result = insert.run(
-        businessId, r.rawText, r.source, r.authorName, r.starRating, r.reviewDate
+        businessId, r.rawText, r.source, r.authorName, r.starRating, r.reviewDate, r.externalId
       );
       added += result.changes;
     }
@@ -79,10 +76,12 @@ export async function syncBusiness(businessId) {
   let reviews = [];
 
   try {
+    // ponytail: decrypt api_key at the last moment before use
+    const apiKey = decrypt(config.api_key);
     if (config.platform === 'yelp') {
-      reviews = await fetchYelpReviews(config.api_key, config.external_id);
+      reviews = await fetchYelpReviews(apiKey, config.external_id);
     } else if (config.platform === 'google') {
-      reviews = await fetchGoogleReviews(config.api_key, config.external_id);
+      reviews = await fetchGoogleReviews(apiKey, config.external_id);
     }
   } catch (err) {
     errors.push(`${config.platform}: ${err.message}`);
@@ -101,7 +100,7 @@ export async function syncBusiness(businessId) {
   return { added, total: reviews.length, errors };
 }
 
-// Sync all enabled businesses
+// Sync all enabled businesses (used by server.js cron only — never exposed as a route)
 export async function syncAll() {
   const { rows: configs } = await pool.query(
     'SELECT business_id FROM sync_config WHERE enabled = 1'

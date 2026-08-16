@@ -129,7 +129,10 @@ export default function Settings() {
   const handleManualSync = async () => {
     setSyncing(true);
     try {
-      const result = await syncAPI.trigger();
+      const { businesses } = await businessesAPI.list();
+      const bizId = businesses?.[0]?.id;
+      if (!bizId) { toast.error('No business found'); return; }
+      const result = await syncAPI.trigger(bizId);
       toast.success(`Synced! ${result.added} new reviews added (${result.total} total).`);
     } catch (err) {
       toast.error(err.message || 'Sync failed');

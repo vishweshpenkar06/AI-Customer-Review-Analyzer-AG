@@ -55,7 +55,9 @@ db.exec(`
     author_name TEXT,
     star_rating INTEGER CHECK (star_rating >= 1 AND star_rating <= 5),
     review_date TEXT DEFAULT (date('now')),
-    created_at TEXT DEFAULT (datetime('now'))
+    external_id TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE(business_id, source, external_id)
   );
 
   CREATE TABLE IF NOT EXISTS ai_analyses (
