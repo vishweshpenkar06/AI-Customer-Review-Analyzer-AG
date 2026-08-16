@@ -55,6 +55,7 @@ export default defineConfig([
         beforeAll: 'readonly',
         afterAll: 'readonly',
         global: 'readonly',
+        process: 'readonly',
       },
     },
   },
