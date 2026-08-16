@@ -98,30 +98,21 @@ describe('Full-stack smoke test', () => {
     }
   });
 
-  it('POST /api/reviews adds a review', async () => {
+  it('POST /api/reviews adds reviews', async () => {
     if (!businessId) {
-      // Create a business first if none exists
       const biz = await api('POST', '/api/businesses', { name: 'Integration Biz', industry: 'Other' });
       businessId = biz.data.business?.id;
     }
     assert.ok(businessId, 'Need a business to add reviews');
 
     const { status, data } = await api('POST', '/api/reviews', {
-      businessId,
-      text: 'The food was absolutely amazing! Best restaurant in town.',
-      starRating: 5,
+      reviews: [
+        { rawText: 'The food was absolutely amazing! Best restaurant in town.', starRating: 5 },
+        { rawText: 'Terrible experience. Cold food and rude staff.', starRating: 1 },
+      ],
     });
     assert.equal(status, 200);
-    assert.ok(data.review?.id || data.review, 'Review should be returned');
-  });
-
-  it('POST /api/reviews adds a second review', async () => {
-    const { status } = await api('POST', '/api/reviews', {
-      businessId,
-      text: 'Terrible experience. Cold food and rude staff.',
-      starRating: 1,
-    });
-    assert.equal(status, 200);
+    assert.ok(data.reviews?.length >= 1, 'Should return inserted reviews');
   });
 
   it('GET /api/reviews lists reviews for business', async () => {
