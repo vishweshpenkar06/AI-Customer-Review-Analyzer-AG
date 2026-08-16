@@ -13,7 +13,10 @@ import geminiRoutes from './routes/gemini.js';
 import businessRoutes from './routes/businesses.js';
 import syncRoutes from './routes/sync.js';
 import huggingfaceRoutes from './routes/huggingface.js';
+import briefingRoutes from './routes/briefings.js';
+import alertRoutes from './routes/alerts.js';
 import { syncAll } from './services/reviewSync.js';
+import { runBriefings } from './services/briefingService.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -80,6 +83,8 @@ app.use('/api/gemini', geminiRoutes);
 app.use('/api/businesses', businessRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/huggingface', huggingfaceRoutes);
+app.use('/api/briefings', briefingRoutes);
+app.use('/api/alerts', alertRoutes);
 
 // ponytail: simple setInterval cron — swap for node-cron if you need cron expressions
 const SYNC_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
@@ -103,6 +108,29 @@ setInterval(async () => {
     }));
   }
 }, SYNC_INTERVAL_MS);
+
+// Briefing cron — runs every 5 minutes, checks if any business is due
+const BRIEFING_INTERVAL_MS = 5 * 60 * 1000;
+setInterval(async () => {
+  try {
+    const results = await runBriefings();
+    if (results.length) {
+      console.log(JSON.stringify({
+        timestamp: new Date().toISOString(),
+        level: 'info',
+        message: 'Briefing cron completed',
+        results,
+      }));
+    }
+  } catch (err) {
+    console.error(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      level: 'error',
+      message: 'Briefing cron failed',
+      error: err.message,
+    }));
+  }
+}, BRIEFING_INTERVAL_MS);
 
 // Health check
 app.get('/api/health', (req, res) => {

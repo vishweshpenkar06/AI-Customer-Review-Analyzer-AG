@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { authenticate } from './auth.js';
+import { checkAlert } from '../services/alertService.js';
 
 const router = Router();
 
@@ -63,6 +64,14 @@ router.post('/', authenticate, async (req, res) => {
     );
 
     const analysis = result.rows[0];
+
+    // ponytail: fire-and-forget alert check — don't block the response
+    checkAlert(businessId, {
+      review_id: reviewId,
+      sentiment_score: sentimentScore,
+      sentiment_label: sentimentLabel,
+    }).catch(() => {});
+
     res.json({
       analysis: {
         id: analysis.id,

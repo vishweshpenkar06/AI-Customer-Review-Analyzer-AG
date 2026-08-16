@@ -121,6 +121,31 @@ db.exec(`
     created_at TEXT DEFAULT (datetime('now')),
     updated_at TEXT DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS briefing_config (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    business_id TEXT NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
+    enabled INTEGER DEFAULT 0,
+    frequency TEXT DEFAULT 'daily' CHECK (frequency IN ('daily', 'weekly')),
+    time_of_day TEXT DEFAULT '09:00',
+    day_of_week INTEGER DEFAULT 1,
+    email_to TEXT,
+    last_sent_at TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS alert_config (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    business_id TEXT NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
+    enabled INTEGER DEFAULT 0,
+    threshold_score INTEGER DEFAULT 30,
+    webhook_url TEXT,
+    email_to TEXT,
+    last_triggered_at TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
 `);
 
 // Create indexes

@@ -3,13 +3,12 @@ import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
 import { getActiveProvider } from '../services/geminiService';
 import { FREE_MODELS } from '../services/huggingface';
-import BriefingSettings from '../components/BriefingSettings';
 import { Modal } from '../components/UI/Modal';
-import { syncAPI, businessesAPI } from '../services/api';
+import { syncAPI, businessesAPI, briefingsAPI, alertsAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
 const INDUSTRIES = ['Restaurant & Café', 'Hotel & Hospitality', 'Retail', 'E-commerce', 'Health & Beauty', 'Fitness & Gym', 'Healthcare & Clinic', 'Services', 'Other'];
-const TABS = ['Profile', 'API Key', 'Review Sync', 'Briefings', 'Subscription', 'Data Backup', 'Danger Zone'];
+const TABS = ['Profile', 'API Key', 'Review Sync', 'Briefings', 'Alerts', 'Subscription', 'Data Backup', 'Danger Zone'];
 
 export default function Settings() {
   const { user, updateUser } = useAuth();
@@ -32,6 +31,20 @@ export default function Settings() {
   const [syncing, setSyncing] = useState(false);
   const [syncLoading, setSyncLoading] = useState(true);
 
+  // Briefing state
+  const [briefingEnabled, setBriefingEnabled] = useState(false);
+  const [briefingFreq, setBriefingFreq] = useState('daily');
+  const [briefingTime, setBriefingTime] = useState('09:00');
+  const [briefingEmail, setBriefingEmail] = useState('');
+  const [briefingLoading, setBriefingLoading] = useState(true);
+
+  // Alert state
+  const [alertEnabled, setAlertEnabled] = useState(false);
+  const [alertThreshold, setAlertThreshold] = useState(30);
+  const [alertWebhook, setAlertWebhook] = useState('');
+  const [alertEmail, setAlertEmail] = useState('');
+  const [alertLoading, setAlertLoading] = useState(true);
+
   useEffect(() => {
     if (tab === 'Review Sync') {
       setSyncLoading(true);
@@ -44,6 +57,28 @@ export default function Settings() {
           setSyncInterval(cfg.sync_interval_minutes);
         }
       }).catch(() => {}).finally(() => setSyncLoading(false));
+    }
+    if (tab === 'Briefings') {
+      setBriefingLoading(true);
+      briefingsAPI.getConfig().then(({ config }) => {
+        if (config) {
+          setBriefingEnabled(!!config.enabled);
+          setBriefingFreq(config.frequency);
+          setBriefingTime(config.time_of_day);
+          setBriefingEmail(config.email_to || '');
+        }
+      }).catch(() => {}).finally(() => setBriefingLoading(false));
+    }
+    if (tab === 'Alerts') {
+      setAlertLoading(true);
+      alertsAPI.getConfig().then(({ config }) => {
+        if (config) {
+          setAlertEnabled(!!config.enabled);
+          setAlertThreshold(config.threshold_score);
+          setAlertWebhook('');
+          setAlertEmail(config.email_to || '');
+        }
+      }).catch(() => {}).finally(() => setAlertLoading(false));
     }
   }, [tab]);
 
@@ -239,9 +274,125 @@ export default function Settings() {
         <div className="card" style={{ padding: '28px' }}>
           <h3 style={{ marginBottom: '8px' }}>Scheduled Briefings</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
-            Get automated executive summaries delivered to your browser via notifications.
+            Get automated executive summaries delivered to your email on a schedule.
           </p>
-          <BriefingSettings />
+          {briefingLoading ? (
+            <p style={{ color: 'var(--text-muted)' }}>Loading…</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={briefingEnabled}
+                  onChange={e => setBriefingEnabled(e.target.checked)}
+                  style={{ width: 16, height: 16 }}/>
+                <span>Enable scheduled briefings</span>
+              </label>
+              {briefingEnabled && (
+                <>
+                  <div className="form-group" style={{ maxWidth: 320 }}>
+                    <label className="form-label">Frequency</label>
+                    <select className="form-select" value={briefingFreq}
+                      onChange={e => setBriefingFreq(e.target.value)}>
+                      <option value="daily">Daily</option>
+                      <option value="weekly">Weekly</option>
+                    </select>
+                  </div>
+                  <div className="form-group" style={{ maxWidth: 320 }}>
+                    <label className="form-label">Time of day</label>
+                    <input type="time" className="form-input" value={briefingTime}
+                      onChange={e => setBriefingTime(e.target.value)}/>
+                  </div>
+                  <div className="form-group" style={{ maxWidth: 400 }}>
+                    <label className="form-label">Email recipient (optional, defaults to account email)</label>
+                    <input type="email" className="form-input" placeholder="you@company.com"
+                      value={briefingEmail} onChange={e => setBriefingEmail(e.target.value)}/>
+                  </div>
+                </>
+              )}
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button className="btn btn-primary" onClick={async () => {
+                  try {
+                    const { businesses } = await businessesAPI.list();
+                    const bizId = businesses?.[0]?.id;
+                    if (!bizId) { toast.error('No business found.'); return; }
+                    await briefingsAPI.saveConfig({
+                      businessId: bizId,
+                      enabled: briefingEnabled,
+                      frequency: briefingFreq,
+                      timeOfDay: briefingTime,
+                      emailTo: briefingEmail || undefined,
+                    });
+                    toast.success('Briefing config saved.');
+                  } catch (err) { toast.error(err.message || 'Failed to save'); }
+                }}>Save Briefing Config</button>
+                <button className="btn btn-outline" onClick={async () => {
+                  try {
+                    const { businesses } = await businessesAPI.list();
+                    const bizId = businesses?.[0]?.id;
+                    if (!bizId) { toast.error('No business found.'); return; }
+                    await briefingsAPI.trigger(bizId);
+                    toast.success('Briefing triggered.');
+                  } catch (err) { toast.error(err.message || 'Trigger failed'); }
+                }}>Send Now</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Alerts */}
+      {tab === 'Alerts' && (
+        <div className="card" style={{ padding: '28px' }}>
+          <h3 style={{ marginBottom: '8px' }}>Sentiment Alerts</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
+            Get notified when a strongly negative review arrives via webhook or email.
+          </p>
+          {alertLoading ? (
+            <p style={{ color: 'var(--text-muted)' }}>Loading…</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                <input type="checkbox" checked={alertEnabled}
+                  onChange={e => setAlertEnabled(e.target.checked)}
+                  style={{ width: 16, height: 16 }}/>
+                <span>Enable sentiment alerts</span>
+              </label>
+              {alertEnabled && (
+                <>
+                  <div className="form-group" style={{ maxWidth: 320 }}>
+                    <label className="form-label">Alert when sentiment score ≤</label>
+                    <input type="number" className="form-input" min="0" max="100"
+                      value={alertThreshold}
+                      onChange={e => setAlertThreshold(Number(e.target.value))}/>
+                  </div>
+                  <div className="form-group" style={{ maxWidth: 400 }}>
+                    <label className="form-label">Slack webhook URL (optional)</label>
+                    <input type="url" className="form-input" placeholder="https://hooks.slack.com/…"
+                      value={alertWebhook} onChange={e => setAlertWebhook(e.target.value)}/>
+                  </div>
+                  <div className="form-group" style={{ maxWidth: 400 }}>
+                    <label className="form-label">Email recipient (optional, defaults to account email)</label>
+                    <input type="email" className="form-input" placeholder="you@company.com"
+                      value={alertEmail} onChange={e => setAlertEmail(e.target.value)}/>
+                  </div>
+                </>
+              )}
+              <button className="btn btn-primary" onClick={async () => {
+                try {
+                  const { businesses } = await businessesAPI.list();
+                  const bizId = businesses?.[0]?.id;
+                  if (!bizId) { toast.error('No business found.'); return; }
+                  await alertsAPI.saveConfig({
+                    businessId: bizId,
+                    enabled: alertEnabled,
+                    thresholdScore: alertThreshold,
+                    webhookUrl: alertWebhook || undefined,
+                    emailTo: alertEmail || undefined,
+                  });
+                  toast.success('Alert config saved.');
+                } catch (err) { toast.error(err.message || 'Failed to save'); }
+              }}>Save Alert Config</button>
+            </div>
+          )}
         </div>
       )}
 

@@ -81,3 +81,16 @@ export const syncAPI = {
   deleteConfig: (businessId) => apiFetch(`/sync/config/${businessId}`, { method: 'DELETE' }),
   trigger: (businessId) => apiFetch('/sync/trigger', { method: 'POST', body: JSON.stringify({ businessId }) }),
 };
+
+// Briefings API (scheduled executive briefings via email)
+export const briefingsAPI = {
+  getConfig: () => apiFetch('/briefings/config'),
+  saveConfig: (data) => apiFetch('/briefings/config', { method: 'POST', body: JSON.stringify(data) }),
+  trigger: (businessId) => apiFetch('/briefings/trigger', { method: 'POST', body: JSON.stringify({ businessId }) }),
+};
+
+// Alerts API (sentiment alert webhooks + email)
+export const alertsAPI = {
+  getConfig: () => apiFetch('/alerts/config'),
+  saveConfig: (data) => apiFetch('/alerts/config', { method: 'POST', body: JSON.stringify(data) }),
+};
