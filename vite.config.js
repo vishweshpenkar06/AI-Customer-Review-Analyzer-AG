@@ -9,6 +9,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.js',
     css: true,
-    exclude: ['backend/**', 'node_modules/**'],
+    exclude: ['backend/**', 'node_modules/**', '.mimocode/**'],
   },
 })

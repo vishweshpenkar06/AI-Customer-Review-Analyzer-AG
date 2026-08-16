@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 // Mock the API module
 vi.mock('../../services/api', () => ({
@@ -29,46 +29,73 @@ vi.mock('../../services/unifiedAI', () => ({
   },
 }));
 
-import {
-  hasApiKey,
-  getStoredApiKey,
-  saveApiKey,
-  getActiveProvider,
-  testApiKey,
-  analyzeReviewBatch,
-  generateResponseDraft,
-  chatWithDatabase,
-  analyzeWithTemplate,
-} from '../../services/geminiService';
-import { geminiAPI } from '../../services/api';
-import { unifiedAI } from '../../services/unifiedAI';
+// ponytail: saveApiKey test sets huggingfaceConfigured=true via module-level var.
+// Reset modules per test to prevent state leaking between tests.
+let geminiService, apiModule, unifiedModule;
+
+async function loadModule() {
+  vi.resetModules();
+  // Re-register mocks after resetModules
+  vi.doMock('../../services/api', () => ({
+    geminiAPI: {
+      analyze: vi.fn(),
+      briefing: vi.fn(),
+      draft: vi.fn(),
+      chat: vi.fn(),
+      custom: vi.fn(),
+      testKey: vi.fn(),
+    },
+  }));
+  vi.doMock('../../services/unifiedAI', () => ({
+    unifiedAI: {
+      init: vi.fn(),
+      chat: vi.fn().mockRejectedValue(new Error('No provider')),
+      isAvailable: vi.fn().mockReturnValue(false),
+      getProviderInfo: vi.fn(),
+    },
+    FREE_MODELS: {
+      'deepseek-r1': { id: 'deepseek-ai/DeepSeek-R1', name: 'DeepSeek R1' },
+    },
+    TASK_MODELS: {
+      sentiment: 'deepseek-r1',
+      chat: 'deepseek-r1',
+    },
+  }));
+  geminiService = await import('../../services/geminiService');
+  apiModule = await import('../../services/api');
+  unifiedModule = await import('../../services/unifiedAI');
+}
 
 describe('geminiService', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     localStorage.clear();
-    vi.clearAllMocks();
+    await loadModule();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   describe('API Key Management', () => {
     it('hasApiKey always returns true', () => {
-      expect(hasApiKey()).toBe(true);
+      expect(geminiService.hasApiKey()).toBe(true);
     });
 
     it('getStoredApiKey returns stored key or empty', () => {
-      expect(getStoredApiKey()).toBe('');
+      expect(geminiService.getStoredApiKey()).toBe('');
       localStorage.setItem('hf_api_key', 'test-key');
-      expect(getStoredApiKey()).toBe('test-key');
+      expect(geminiService.getStoredApiKey()).toBe('test-key');
     });
 
     it('saveApiKey stores key and inits HuggingFace', () => {
-      saveApiKey('hf_test_key');
-      expect(unifiedAI.init).toHaveBeenCalled();
+      geminiService.saveApiKey('hf_test_key');
+      expect(unifiedModule.unifiedAI.init).toHaveBeenCalled();
     });
   });
 
   describe('getActiveProvider', () => {
     it('returns provider info', () => {
-      const info = getActiveProvider();
+      const info = geminiService.getActiveProvider();
       expect(info).toHaveProperty('name');
       expect(info).toHaveProperty('model');
     });
@@ -76,69 +103,69 @@ describe('geminiService', () => {
 
   describe('analyzeReviewBatch', () => {
     it('processes reviews via backend proxy', async () => {
-      geminiAPI.analyze.mockResolvedValue({
+      apiModule.geminiAPI.analyze.mockResolvedValue({
         analyses: [
           { sentimentScore: 80, sentimentLabel: 'positive', themes: ['Food'], emotions: ['Happy'] },
         ],
       });
 
       const reviews = [{ rawText: 'Great food!' }];
-      const results = await analyzeReviewBatch(reviews, 'Restaurant', () => {});
+      const results = await geminiService.analyzeReviewBatch(reviews, 'Restaurant', () => {});
 
       expect(results).toHaveLength(1);
       expect(results[0].sentimentLabel).toBe('positive');
     });
 
     it('falls back to neutral on error', async () => {
-      geminiAPI.analyze.mockRejectedValue(new Error('API Error'));
+      apiModule.geminiAPI.analyze.mockRejectedValue(new Error('API Error'));
 
       const reviews = [{ rawText: 'Test' }];
-      const results = await analyzeReviewBatch(reviews, 'General', () => {});
+      const results = await geminiService.analyzeReviewBatch(reviews, 'General', () => {});
 
       expect(results).toHaveLength(1);
       expect(results[0].sentimentLabel).toBe('neutral');
     });
 
     it('processes in batches of 5', async () => {
-      geminiAPI.analyze.mockResolvedValue({
+      apiModule.geminiAPI.analyze.mockResolvedValue({
         analyses: [{ sentimentScore: 70, sentimentLabel: 'neutral', themes: [], emotions: [] }],
       });
 
       const reviews = Array.from({ length: 12 }, (_, i) => ({ rawText: `Review ${i}` }));
-      await analyzeReviewBatch(reviews, 'Retail', () => {});
+      await geminiService.analyzeReviewBatch(reviews, 'Retail', () => {});
 
-      expect(geminiAPI.analyze).toHaveBeenCalledTimes(3);
+      expect(apiModule.geminiAPI.analyze).toHaveBeenCalledTimes(3);
     });
   });
 
   describe('generateResponseDraft', () => {
     it('returns draft from backend', async () => {
-      geminiAPI.draft.mockResolvedValue({ draft: 'Thank you for your feedback!' });
+      apiModule.geminiAPI.draft.mockResolvedValue({ draft: 'Thank you for your feedback!' });
 
-      const result = await generateResponseDraft('Great service!', 'Professional', 'Cafe', 'Restaurant');
+      const result = await geminiService.generateResponseDraft('Great service!', 'Professional', 'Cafe', 'Restaurant');
       expect(result).toBe('Thank you for your feedback!');
     });
 
     it('throws on failure when both providers fail', async () => {
-      geminiAPI.draft.mockRejectedValue(new Error('Backend failed'));
+      apiModule.geminiAPI.draft.mockRejectedValue(new Error('Backend failed'));
 
-      await expect(generateResponseDraft('Review', 'Professional', 'Biz', 'General'))
+      await expect(geminiService.generateResponseDraft('Review', 'Professional', 'Biz', 'General'))
         .rejects.toThrow();
     });
   });
 
   describe('chatWithDatabase', () => {
     it('returns response from backend', async () => {
-      geminiAPI.chat.mockResolvedValue({ response: 'Customers love the food!' });
+      apiModule.geminiAPI.chat.mockResolvedValue({ response: 'Customers love the food!' });
 
-      const result = await chatWithDatabase('What do customers like?', [{ rawText: 'Love the food!' }], []);
+      const result = await geminiService.chatWithDatabase('What do customers like?', [{ rawText: 'Love the food!' }], []);
       expect(result).toContain('Customers love the food');
     });
 
     it('throws on failure when both providers fail', async () => {
-      geminiAPI.chat.mockRejectedValue(new Error('Oracle error'));
+      apiModule.geminiAPI.chat.mockRejectedValue(new Error('Oracle error'));
 
-      await expect(chatWithDatabase('query', [], []))
+      await expect(geminiService.chatWithDatabase('query', [], []))
         .rejects.toThrow();
     });
   });
@@ -146,30 +173,30 @@ describe('geminiService', () => {
   describe('analyzeWithTemplate', () => {
     it('returns parsed analysis', async () => {
       const mockResult = { summary: 'Good delivery', score: 85, findings: ['Fast'], recommendations: ['Keep up'] };
-      geminiAPI.custom.mockResolvedValue({ result: mockResult });
+      apiModule.geminiAPI.custom.mockResolvedValue({ result: mockResult });
 
-      const result = await analyzeWithTemplate('Fast delivery!', 'Analyze speed', 'Restaurant');
+      const result = await geminiService.analyzeWithTemplate('Fast delivery!', 'Analyze speed', 'Restaurant');
       expect(result.summary).toBe('Good delivery');
       expect(result.score).toBe(85);
     });
 
     it('throws on failure when both providers fail', async () => {
-      geminiAPI.custom.mockRejectedValue(new Error('Failed'));
+      apiModule.geminiAPI.custom.mockRejectedValue(new Error('Failed'));
 
-      await expect(analyzeWithTemplate('Review', 'template', 'General'))
+      await expect(geminiService.analyzeWithTemplate('Review', 'template', 'General'))
         .rejects.toThrow();
     });
   });
 
   describe('testApiKey', () => {
     it('returns true when backend confirms', async () => {
-      geminiAPI.testKey.mockResolvedValue({ valid: true });
-      expect(await testApiKey()).toBe(true);
+      apiModule.geminiAPI.testKey.mockResolvedValue({ valid: true });
+      expect(await geminiService.testApiKey()).toBe(true);
     });
 
     it('returns false when both providers fail', async () => {
-      geminiAPI.testKey.mockRejectedValue(new Error('Failed'));
-      expect(await testApiKey()).toBe(false);
+      apiModule.geminiAPI.testKey.mockRejectedValue(new Error('Failed'));
+      expect(await geminiService.testApiKey()).toBe(false);
     });
   });
 });
