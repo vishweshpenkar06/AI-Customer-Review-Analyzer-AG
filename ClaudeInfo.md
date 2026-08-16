@@ -83,7 +83,7 @@ AI Customer Review Analyzer AG/
 │   │   │   ├── CommandPalette.jsx    # Cmd+K command palette
 │   │   │   ├── KeyboardShortcuts.jsx # Keyboard shortcut handler + modal
 │   │   │   └── StatusComponents.jsx  # Status indicators
-│   │   ├── BriefingSettings.jsx      # Scheduled briefing configuration
+│   │   ├── BriefingScheduler.js       # Backend briefing scheduler (used by cron)
 │   │   ├── BusinessSwitcher.jsx      # Multi-business switching
 │   │   └── ErrorBoundary.jsx         # React error boundary
 │   ├── context/

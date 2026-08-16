@@ -37,7 +37,6 @@ export async function checkAlert(businessId, analysis) {
   if (!biz.length) return;
 
   const subject = `⚠️ Negative review alert — ${biz[0].name}`;
-  const body = `A new review scored ${analysis.sentiment_score}/100 (${analysis.sentiment_label}).\n\nBusiness: ${biz[0].name}`;
 
   // Fire webhook
   if (cfg.webhook_url) {
