@@ -106,6 +106,19 @@ db.exec(`
     created_at TEXT DEFAULT (datetime('now')),
     UNIQUE(user_id)
   );
+
+  CREATE TABLE IF NOT EXISTS sync_config (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    business_id TEXT NOT NULL UNIQUE REFERENCES businesses(id) ON DELETE CASCADE,
+    platform TEXT NOT NULL CHECK (platform IN ('google', 'yelp')),
+    api_key TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    sync_interval_minutes INTEGER DEFAULT 360,
+    last_sync_at TEXT,
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
 `);
 
 // Create indexes

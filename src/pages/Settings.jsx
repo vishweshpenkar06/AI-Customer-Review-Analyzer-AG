@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
 import { saveApiKey, getStoredApiKey, testApiKey, getActiveProvider } from '../services/geminiService';
 import { FREE_MODELS } from '../services/huggingface';
 import BriefingSettings from '../components/BriefingSettings';
 import { Modal } from '../components/UI/Modal';
+import { syncAPI, businessesAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
 const INDUSTRIES = ['Restaurant & Café', 'Hotel & Hospitality', 'Retail', 'E-commerce', 'Health & Beauty', 'Fitness & Gym', 'Healthcare & Clinic', 'Services', 'Other'];
-const TABS = ['Profile', 'API Key', 'Briefings', 'Subscription', 'Data Backup', 'Danger Zone'];
+const TABS = ['Profile', 'API Key', 'Review Sync', 'Briefings', 'Subscription', 'Data Backup', 'Danger Zone'];
 
 export default function Settings() {
   const { user, updateUser } = useAuth();
@@ -24,6 +25,30 @@ export default function Settings() {
   const [testing, setTesting] = useState(false);
   const [deleteModal, setDeleteModal] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Sync state
+  const [syncConfig, setSyncConfig] = useState(null);
+  const [syncPlatform, setSyncPlatform] = useState('google');
+  const [syncApiKey, setSyncApiKey] = useState('');
+  const [syncExternalId, setSyncExternalId] = useState('');
+  const [syncInterval, setSyncInterval] = useState(360);
+  const [syncing, setSyncing] = useState(false);
+  const [syncLoading, setSyncLoading] = useState(true);
+
+  useEffect(() => {
+    if (tab === 'Review Sync') {
+      setSyncLoading(true);
+      syncAPI.getConfig().then(({ configs }) => {
+        const cfg = configs?.[0];
+        if (cfg) {
+          setSyncConfig(cfg);
+          setSyncPlatform(cfg.platform);
+          setSyncExternalId(cfg.external_id);
+          setSyncInterval(cfg.sync_interval_minutes);
+        }
+      }).catch(() => {}).finally(() => setSyncLoading(false));
+    }
+  }, [tab]);
 
   const saveProfile = () => {
     setSaving(true);
@@ -57,6 +82,60 @@ export default function Settings() {
     deleteAllData();
     setDeleteModal(false);
     toast.success('All data deleted.');
+  };
+
+  const handleSaveSync = async () => {
+    if (!syncApiKey || !syncExternalId) { toast.error('Fill in all fields.'); return; }
+    try {
+      const { businesses } = await businessesAPI.list();
+      const bizId = businesses?.[0]?.id;
+      if (!bizId) { toast.error('No business found. Create one first.'); return; }
+      await syncAPI.saveConfig({
+        businessId: bizId,
+        platform: syncPlatform,
+        apiKey: syncApiKey,
+        externalId: syncExternalId,
+        syncIntervalMinutes: syncInterval,
+      });
+      toast.success('Sync configured! Reviews will be pulled automatically.');
+      setSyncConfig({ platform: syncPlatform, external_id: syncExternalId, sync_interval_minutes: syncInterval, enabled: 1 });
+    } catch (err) {
+      toast.error(err.message || 'Failed to save sync config');
+    }
+  };
+
+  const handleToggleSync = async () => {
+    try {
+      const { businesses } = await businessesAPI.list();
+      const bizId = businesses?.[0]?.id;
+      await syncAPI.toggle(bizId);
+      setSyncConfig(prev => prev ? { ...prev, enabled: prev.enabled ? 0 : 1 } : prev);
+      toast.success(syncConfig?.enabled ? 'Sync paused' : 'Sync resumed');
+    } catch { toast.error('Failed to toggle sync'); }
+  };
+
+  const handleDeleteSync = async () => {
+    try {
+      const { businesses } = await businessesAPI.list();
+      const bizId = businesses?.[0]?.id;
+      await syncAPI.deleteConfig(bizId);
+      setSyncConfig(null);
+      setSyncApiKey('');
+      setSyncExternalId('');
+      toast.success('Sync config deleted');
+    } catch { toast.error('Failed to delete sync config'); }
+  };
+
+  const handleManualSync = async () => {
+    setSyncing(true);
+    try {
+      const result = await syncAPI.trigger();
+      toast.success(`Synced! ${result.added} new reviews added (${result.total} total).`);
+    } catch (err) {
+      toast.error(err.message || 'Sync failed');
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const FREE_LIMIT = 50;
@@ -203,6 +282,126 @@ export default function Settings() {
             Get automated executive summaries delivered to your browser via notifications.
           </p>
           <BriefingSettings />
+        </div>
+      )}
+
+      {/* Review Sync */}
+      {tab === 'Review Sync' && (
+        <div className="card" style={{ padding: '28px' }}>
+          <h3 style={{ marginBottom: '8px' }}>Auto-Sync Reviews</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
+            Pull reviews automatically from Google Business Profile or Yelp. New reviews are synced every hour and auto-analyzed.
+          </p>
+
+          {syncLoading ? (
+            <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)' }}>Loading...</div>
+          ) : syncConfig ? (
+            <div>
+              <div className="alert alert-success" style={{ marginBottom: '16px' }}>
+                {syncConfig.enabled ? '✅ Sync active' : '⏸ Sync paused'} — {syncConfig.platform === 'google' ? 'Google Business Profile' : 'Yelp'}
+                {syncConfig.last_sync_at && ` · Last synced: ${new Date(syncConfig.last_sync_at).toLocaleString()}`}
+              </div>
+
+              <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
+                <button className="btn btn-primary" onClick={handleManualSync} disabled={syncing}>
+                  {syncing ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Syncing…</> : '⟳ Sync Now'}
+                </button>
+                <button className="btn btn-secondary" onClick={handleToggleSync}>
+                  {syncConfig.enabled ? '⏸ Pause' : '▶ Resume'}
+                </button>
+                <button className="btn btn-danger btn-sm" onClick={handleDeleteSync}>Remove</button>
+              </div>
+
+              <div style={{ padding: '16px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-secondary)' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '4px' }}>Business ID</div>
+                <div style={{ fontSize: '0.9rem', fontFamily: 'monospace' }}>{syncConfig.external_id}</div>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
+                <button
+                  className={`card ${syncPlatform === 'google' ? 'active' : ''}`}
+                  style={{ padding: '20px', cursor: 'pointer', border: syncPlatform === 'google' ? '2px solid var(--accent)' : '1px solid var(--border)', background: syncPlatform === 'google' ? 'rgba(99,102,241,0.08)' : 'var(--bg-secondary)', textAlign: 'center' }}
+                  onClick={() => setSyncPlatform('google')}
+                >
+                  <div style={{ fontSize: '1.5rem', marginBottom: '6px' }}>G</div>
+                  <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Google Business</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Google Places API</div>
+                </button>
+                <button
+                  className={`card ${syncPlatform === 'yelp' ? 'active' : ''}`}
+                  style={{ padding: '20px', cursor: 'pointer', border: syncPlatform === 'yelp' ? '2px solid var(--accent)' : '1px solid var(--border)', background: syncPlatform === 'yelp' ? 'rgba(99,102,241,0.08)' : 'var(--bg-secondary)', textAlign: 'center' }}
+                  onClick={() => setSyncPlatform('yelp')}
+                >
+                  <div style={{ fontSize: '1.5rem', marginBottom: '6px' }}>Y</div>
+                  <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>Yelp</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Yelp Fusion API</div>
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
+                <div className="form-group">
+                  <label className="form-label">
+                    {syncPlatform === 'google' ? 'Google Places API Key' : 'Yelp API Key'}
+                  </label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder={syncPlatform === 'google' ? 'AIza...' : 'Bearer token...'}
+                    value={syncApiKey}
+                    onChange={e => setSyncApiKey(e.target.value)}
+                  />
+                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                    {syncPlatform === 'google' ? (
+                      <>Get at <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--info)' }}>Google Cloud Console</a> — enable Places API</>
+                    ) : (
+                      <>Get at <a href="https://www.yelp.com/developers/v3/manage_app" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--info)' }}>Yelp Developers</a></>
+                    )}
+                  </p>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">
+                    {syncPlatform === 'google' ? 'Place ID' : 'Business ID'}
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder={syncPlatform === 'google' ? 'ChIJN1t_tDeuEmsRUsoyG83frY4...' : 'sF4rSRkxYh8wHw...'}
+                    value={syncExternalId}
+                    onChange={e => setSyncExternalId(e.target.value)}
+                  />
+                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                    {syncPlatform === 'google' ? (
+                      <>Find at <a href="https://developers.google.com/maps/documentation/places/web-service/place-id-finder" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--info)' }}>Place ID Finder</a></>
+                    ) : (
+                      <>Find in your Yelp business page URL: yelp.com/biz/<strong>your-business-id</strong></>
+                    )}
+                  </p>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Sync Interval</label>
+                  <select className="form-select" value={syncInterval}
+                    onChange={e => setSyncInterval(Number(e.target.value))}>
+                    <option value={60}>Every hour</option>
+                    <option value={360}>Every 6 hours</option>
+                    <option value={720}>Every 12 hours</option>
+                    <option value={1440}>Once a day</option>
+                  </select>
+                </div>
+              </div>
+
+              <button className="btn btn-primary" onClick={handleSaveSync} style={{ width: '100%' }}>
+                Enable Auto-Sync
+              </button>
+            </div>
+          )}
+
+          <div className="alert alert-info" style={{ marginTop: '20px', fontSize: '0.85rem' }}>
+            New reviews are automatically analyzed for sentiment. You can then draft responses via the Auto-Responder.
+          </div>
         </div>
       )}
 

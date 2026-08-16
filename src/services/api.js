@@ -72,3 +72,13 @@ export const businessesAPI = {
   updateMemberRole: (id, userId, role) => apiFetch(`/businesses/${id}/members/${userId}`, { method: 'PUT', body: JSON.stringify({ role }) }),
   removeMember: (id, userId) => apiFetch(`/businesses/${id}/members/${userId}`, { method: 'DELETE' }),
 };
+
+// Sync API (review auto-pull from Google/Yelp)
+export const syncAPI = {
+  getConfig: () => apiFetch('/sync/config'),
+  saveConfig: (data) => apiFetch('/sync/config', { method: 'POST', body: JSON.stringify(data) }),
+  toggle: (businessId) => apiFetch(`/sync/config/${businessId}/toggle`, { method: 'PUT' }),
+  deleteConfig: (businessId) => apiFetch(`/sync/config/${businessId}`, { method: 'DELETE' }),
+  trigger: () => apiFetch('/sync/trigger', { method: 'POST' }),
+  syncAll: () => apiFetch('/sync/sync-all', { method: 'POST' }),
+};
