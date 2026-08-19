@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
+import { useTheme } from '../context/ThemeContext';
 import { getActiveProvider } from '../services/geminiService';
 import { FREE_MODELS } from '../services/huggingface';
 import { Modal } from '../components/UI/Modal';

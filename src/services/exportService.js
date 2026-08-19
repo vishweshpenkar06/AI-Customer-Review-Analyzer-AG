@@ -1,11 +1,17 @@
 // Export Service — Generate PDF reports and Excel spreadsheets
-// Uses jsPDF (already installed) and SheetJS for Excel
+// ponytail: all heavy libs lazy-loaded — nothing at top level
 
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
-
-// Dynamic import for SheetJS (lightweight)
+let jsPDF = null;
 let XLSX = null;
+
+async function loadJsPDF() {
+  if (!jsPDF) {
+    const mod = await import('jspdf');
+    jsPDF = mod.jsPDF || mod.default;
+    await import('jspdf-autotable');
+  }
+  return jsPDF;
+}
 
 async function loadXLSX() {
   if (!XLSX) {
@@ -19,9 +25,10 @@ async function loadXLSX() {
 // PDF Export
 // -------------------------------------------------------
 
-export function generatePDFReport(data) {
+export async function generatePDFReport(data) {
   const { reviews, analyses, stats, businessName, generatedAt } = data;
-  const doc = new jsPDF();
+  const JsPDF = await loadJsPDF();
+  const doc = new JsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
 
   // Header
@@ -127,8 +134,8 @@ export function generatePDFReport(data) {
   return doc;
 }
 
-export function downloadPDF(data, filename = 'ReviewIQ_Report.pdf') {
-  const doc = generatePDFReport(data);
+export async function downloadPDF(data, filename = 'ReviewIQ_Report.pdf') {
+  const doc = await generatePDFReport(data);
   doc.save(filename);
 }
 

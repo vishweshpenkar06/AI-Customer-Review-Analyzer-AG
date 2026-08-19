@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useReviews } from '../context/ReviewContext';
 import { SentimentBadge } from '../components/UI/SentimentBadge';
 import { ThemeChip } from '../components/UI/ThemeChip';
+import { EmptyState } from '../components/UI/EmptyState';
 import { useDebounce } from '../hooks/useDebounce';
 
 export default function ReviewExplorer() {
@@ -51,7 +52,7 @@ export default function ReviewExplorer() {
             placeholder="Search raw verbatim..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            style={{ flex: 1, minWidth: '300px' }}
+            style={{ flex: 1, minWidth: 0 }}
           />
           <select 
             className="form-input" 
@@ -65,11 +66,14 @@ export default function ReviewExplorer() {
         </div>
       </div>
 
-      <div className="stagger-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(400px, 1fr))', gap: '24px' }}>
+      <div className="stagger-3" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(400px, 100%), 1fr))', gap: '24px' }}>
         {filtered.length === 0 ? (
-          <div style={{ gridColumn: '1 / -1', padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>
-            No records match the current entity or string query.
-          </div>
+          <EmptyState
+            title="No matching reviews"
+            description={searchTerm || filterTheme !== 'ALL'
+              ? 'Try adjusting your search or filter criteria.'
+              : 'Import reviews to explore them with AI-powered entity extraction.'}
+          />
         ) : (
           filtered.map(r => (
             <div key={r.id} className="glass-panel hoverable" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>

@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ReviewProvider } from './context/ReviewContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { injectResponsiveStyles } from './styles/responsive';
 
@@ -113,6 +114,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ErrorBoundary>
+        <ThemeProvider>
         <AuthProvider>
           <ReviewProvider>
             <AppRoutes/>
@@ -132,6 +134,7 @@ export default function App() {
           />
         </ReviewProvider>
       </AuthProvider>
+      </ThemeProvider>
       </ErrorBoundary>
     </BrowserRouter>
   );

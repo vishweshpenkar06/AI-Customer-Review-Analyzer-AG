@@ -1,7 +1,5 @@
 import { useState, useMemo } from 'react';
 import { useReviews } from '../context/ReviewContext';
-import { jsPDF } from 'jspdf';
-import { downloadExcel } from '../services/exportService';
 import toast from 'react-hot-toast';
 
 const TIME_RANGES = [
@@ -45,16 +43,17 @@ export default function Reports() {
     return { total: filteredAnalyses.length, avgScore: Math.round(totalScore / filteredAnalyses.length), positive: pos, neutral: neu, negative: neg, topThemes };
   }, [filteredAnalyses]);
 
-  const generatePDF = () => {
+  const generatePDF = async () => {
     if (!filteredReviews.length) {
       toast.error('No data available for the selected time range.');
       return;
     }
 
     setIsGenerating(true);
-    setTimeout(() => {
-      try {
-        const doc = new jsPDF();
+    try {
+      const { jsPDF } = await import('jspdf');
+      await import('jspdf-autotable');
+      const doc = new jsPDF();
         const s = stats;
 
         // Dark background
@@ -162,7 +161,6 @@ export default function Reports() {
       } finally {
         setIsGenerating(false);
       }
-    }, 600);
   };
 
   const exportCSV = () => {
@@ -298,6 +296,7 @@ export default function Reports() {
                 if (!filteredReviews.length) { toast.error('No data to export.'); return; }
                 setExportingExcel(true);
                 try {
+                  const { downloadExcel } = await import('../services/exportService');
                   await downloadExcel({
                     reviews: filteredReviews,
                     analyses: filteredAnalyses,

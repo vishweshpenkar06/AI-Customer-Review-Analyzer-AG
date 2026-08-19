@@ -192,6 +192,26 @@ export default function Dashboard() {
           <StatCard label="Positive" value={`${Math.round((stats.positive / stats.total) * 100)}%`} color="var(--teal)" />
           <StatCard label="Avg Rating" value={stats.avgRating ? `${stats.avgRating.toFixed(1)} ★` : '—'} color="var(--amber)" />
           <StatCard label="AI Responses" value={responses.length} color="var(--accent)" />
+          <StatCard
+            label="Response Rate"
+            value={reviews.length ? `${Math.round((responses.length / reviews.length) * 100)}%` : '—'}
+            color="var(--teal)"
+          />
+          <StatCard
+            label="Avg Response Time"
+            value={(() => {
+              if (!responses.length) return '—';
+              const times = responses.map(r => {
+                const review = reviews.find(rv => rv.id === r.reviewId);
+                if (!review) return null;
+                return (r.createdAt || 0) - new Date(review.reviewDate).getTime();
+              }).filter(Boolean);
+              if (!times.length) return '—';
+              const avgH = times.reduce((s, t) => s + t, 0) / times.length / 3600000;
+              return avgH < 1 ? '<1h' : `${Math.round(avgH)}h`;
+            })()}
+            color="var(--accent)"
+          />
         </div>
 
         {/* Sentiment Chart */}

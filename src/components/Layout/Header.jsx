@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useReviews } from '../../context/ReviewContext';
-import { downloadPDF, downloadExcel, downloadCSV } from '../../services/exportService';
 import CommandPalette from '../UI/CommandPalette';
 import { useKeyboardShortcuts, KeyboardShortcutsModal } from '../UI/KeyboardShortcuts';
 import toast from 'react-hot-toast';
@@ -26,7 +25,7 @@ export default function Header() {
     return () => window.removeEventListener('keydown', handler);
   }, []);
 
-  const handleAction = (action) => {
+  const handleAction = async (action) => {
     const stats = getStats();
     switch (action) {
       case 'regenerate-briefing':
@@ -38,21 +37,27 @@ export default function Header() {
         clearChatHistory();
         toast.success('Chat history cleared.');
         break;
-      case 'export-pdf':
+      case 'export-pdf': {
         if (!reviews.length) { toast.error('No data to export.'); break; }
-        downloadPDF({ reviews, analyses, stats, businessName: user?.businessName });
+        const { downloadPDF } = await import('../../services/exportService');
+        await downloadPDF({ reviews, analyses, stats, businessName: user?.businessName });
         toast.success('PDF exported!');
         break;
-      case 'export-excel':
+      }
+      case 'export-excel': {
         if (!reviews.length) { toast.error('No data to export.'); break; }
-        downloadExcel({ reviews, analyses, stats, responses });
+        const { downloadExcel } = await import('../../services/exportService');
+        await downloadExcel({ reviews, analyses, stats, responses });
         toast.success('Excel exported!');
         break;
-      case 'export-csv':
+      }
+      case 'export-csv': {
         if (!reviews.length) { toast.error('No data to export.'); break; }
+        const { downloadCSV } = await import('../../services/exportService');
         downloadCSV(reviews, analyses);
         toast.success('CSV exported!');
         break;
+      }
       case 'toggle-voice':
         toast('Voice input available on Ask AI page', { icon: '🎤' });
         navigate('/chat');
