@@ -15,6 +15,7 @@ import syncRoutes from './routes/sync.js';
 import huggingfaceRoutes from './routes/huggingface.js';
 import briefingRoutes from './routes/briefings.js';
 import alertRoutes from './routes/alerts.js';
+import notificationRoutes from './routes/notifications.js';
 import { syncAll } from './services/reviewSync.js';
 import { runBriefings } from './services/briefingService.js';
 
@@ -83,7 +84,8 @@ app.use('/api/businesses', businessRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/huggingface', huggingfaceRoutes);
 app.use('/api/briefings', briefingRoutes);
-app.use('/api/alerts', alertRoutes);
+  app.use('/api/alerts', alertRoutes);
+  app.use('/api/notifications', notificationRoutes);
 
 // ponytail: simple setInterval cron — swap for node-cron if you need cron expressions
 // Only run crons when this file is the entry point (not imported by tests)

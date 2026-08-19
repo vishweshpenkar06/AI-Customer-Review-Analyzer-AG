@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useReviews } from '../../context/ReviewContext';
+import { notificationsAPI } from '../../services/api';
 import CommandPalette from '../UI/CommandPalette';
 import { useKeyboardShortcuts, KeyboardShortcutsModal } from '../UI/KeyboardShortcuts';
 import toast from 'react-hot-toast';
@@ -13,6 +14,50 @@ export default function Header() {
   const { reviews, analyses, responses, getStats, setExecutiveBriefing, clearChatHistory } = useReviews();
   const { showHelp, setShowHelp } = useKeyboardShortcuts();
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [notifs, setNotifs] = useState([]);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const notifRef = useRef(null);
+
+  // Poll unread count
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      try {
+        const { count } = await notificationsAPI.unread();
+        if (active) setUnread(count);
+      } catch { /* ignore */ }
+    };
+    poll();
+    const id = setInterval(poll, 30000);
+    return () => { active = false; clearInterval(id); };
+  }, []);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    if (!showNotifs) return;
+    const handler = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifs(false); };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [showNotifs]);
+
+  const openNotifs = async () => {
+    setShowNotifs(prev => !prev);
+    if (!showNotifs) {
+      try {
+        const { notifications } = await notificationsAPI.list();
+        setNotifs(notifications);
+      } catch { /* ignore */ }
+    }
+  };
+
+  const markAllRead = async () => {
+    try {
+      await notificationsAPI.markAllRead();
+      setUnread(0);
+      setNotifs(n => n.map(x => ({ ...x, read: 1 })));
+    } catch { /* ignore */ }
+  };
 
   useEffect(() => {
     const handler = (e) => {
@@ -136,27 +181,72 @@ export default function Header() {
           </button>
 
           {/* Notifications */}
-          <button
-            aria-label="Notifications"
-            style={{
-              background: 'none', border: 'none',
-              color: 'var(--text-tertiary)', cursor: 'pointer',
-              padding: '6px', borderRadius: 'var(--radius-sm)',
-              transition: 'all 0.12s var(--ease)',
-              position: 'relative',
-            }}
-            onMouseEnter={e => { e.currentTarget.style.background = 'var(--paper-sunken)'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = 'none'; }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-            </svg>
-            <span style={{
-              position: 'absolute', top: '4px', right: '4px',
-              width: '6px', height: '6px', borderRadius: '50%',
-              background: 'var(--rose)',
-            }}/>
-          </button>
+          <div ref={notifRef} style={{ position: 'relative' }}>
+            <button
+              aria-label="Notifications"
+              onClick={openNotifs}
+              style={{
+                background: 'none', border: 'none',
+                color: 'var(--text-tertiary)', cursor: 'pointer',
+                padding: '6px', borderRadius: 'var(--radius-sm)',
+                transition: 'all 0.12s var(--ease)',
+                position: 'relative',
+              }}
+              onMouseEnter={e => { e.currentTarget.style.background = 'var(--paper-sunken)'; }}
+              onMouseLeave={e => { e.currentTarget.style.background = 'none'; }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              {unread > 0 && (
+                <span style={{
+                  position: 'absolute', top: '2px', right: '2px',
+                  minWidth: '16px', height: '16px', borderRadius: '8px',
+                  background: 'var(--rose)', color: 'white',
+                  fontSize: '0.6rem', fontWeight: 700,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  padding: '0 4px',
+                }}>{unread > 9 ? '9+' : unread}</span>
+              )}
+            </button>
+            {showNotifs && (
+              <div style={{
+                position: 'absolute', top: '100%', right: 0, marginTop: '8px',
+                width: '320px', maxHeight: '400px', overflowY: 'auto',
+                background: 'var(--paper-raised)', border: '1px solid var(--border)',
+                borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)',
+                zIndex: 100,
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
+                  <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>Notifications</span>
+                  {unread > 0 && (
+                    <button className="btn btn-ghost btn-sm" style={{ fontSize: '0.75rem', padding: '2px 8px' }} onClick={markAllRead}>
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                {notifs.length === 0 ? (
+                  <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>
+                    No notifications yet
+                  </div>
+                ) : notifs.map(n => (
+                  <div key={n.id} style={{
+                    padding: '12px 16px', borderBottom: '1px solid var(--border)',
+                    background: n.read ? 'transparent' : 'rgba(13,148,136,0.04)',
+                    cursor: 'pointer',
+                  }} onClick={async () => {
+                    if (!n.read) { await notificationsAPI.markRead(n.id); setUnread(u => Math.max(0, u - 1)); setNotifs(prev => prev.map(x => x.id === n.id ? { ...x, read: 1 } : x)); }
+                    setShowNotifs(false);
+                    navigate('/settings');
+                  }}>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 500, marginBottom: '2px', color: 'var(--text)' }}>{n.title}</div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', lineHeight: 1.4 }}>{n.body}</div>
+                    <div style={{ fontSize: '0.65rem', color: 'var(--text-tertiary)', marginTop: '4px' }}>{new Date(n.created_at).toLocaleString()}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </header>
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} onAction={handleAction} />

@@ -156,6 +156,16 @@ function ensureTables() {
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      type TEXT NOT NULL DEFAULT 'alert',
+      title TEXT NOT NULL,
+      body TEXT,
+      read INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
   `);
 
   db.exec(`
@@ -168,6 +178,7 @@ function ensureTables() {
     CREATE INDEX IF NOT EXISTS idx_business_members_user ON business_members(user_id);
     CREATE INDEX IF NOT EXISTS idx_business_members_business ON business_members(business_id);
     CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
+    CREATE INDEX IF NOT EXISTS idx_notifications_business ON notifications(business_id, read, created_at);
   `);
 }
 

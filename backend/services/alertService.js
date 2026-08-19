@@ -86,4 +86,10 @@ export async function checkAlert(businessId, analysis) {
     'UPDATE alert_config SET last_triggered_at = datetime("now"), updated_at = datetime("now") WHERE id = $1',
     [cfg.id]
   );
+
+  // In-app notification
+  await pool.query(
+    'INSERT INTO notifications (business_id, type, title, body) VALUES ($1, $2, $3, $4)',
+    [businessId, 'alert', subject, `Sentiment score ${analysis.sentiment_score}/100 (${analysis.sentiment_label}). Review ID: ${analysis.review_id}`]
+  );
 }

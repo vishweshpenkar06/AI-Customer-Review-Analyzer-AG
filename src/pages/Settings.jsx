@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
-import { useTheme } from '../context/ThemeContext';
+import { useTheme } from '../hooks/useTheme';
 import { getActiveProvider } from '../services/geminiService';
 import { FREE_MODELS } from '../services/huggingface';
 import { Modal } from '../components/UI/Modal';
@@ -14,6 +14,7 @@ const TABS = ['Profile', 'API Key', 'Review Sync', 'Briefings', 'Alerts', 'Subsc
 export default function Settings() {
   const { user, updateUser } = useAuth();
   const { reviews, responses, analyses, chatHistory, deleteAllData, addReviews, addAnalysis } = useReviews();
+  const { theme, toggle: toggleTheme } = useTheme();
   const [tab, setTab] = useState('Profile');
   const [profile, setProfile] = useState({
     businessName: user?.businessName || '',
@@ -205,6 +206,13 @@ export default function Settings() {
               <label className="form-label">Email</label>
               <input type="email" className="form-input" value={user?.email || ''} disabled
                 style={{ opacity: 0.6 }}/>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Theme</label>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button className={`pill ${theme === 'light' ? 'active' : ''}`} onClick={() => toggleTheme()}>☀️ Light</button>
+                <button className={`pill ${theme === 'dark' ? 'active' : ''}`} onClick={() => toggleTheme()}>🌙 Dark</button>
+              </div>
             </div>
             <button className="btn btn-primary" onClick={saveProfile} disabled={saving}>
               {saving ? 'Saving…' : 'Save Profile'}

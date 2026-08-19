@@ -94,3 +94,11 @@ export const alertsAPI = {
   getConfig: () => apiFetch('/alerts/config'),
   saveConfig: (data) => apiFetch('/alerts/config', { method: 'POST', body: JSON.stringify(data) }),
 };
+
+// Notifications API (in-app feed)
+export const notificationsAPI = {
+  list: () => apiFetch('/notifications'),
+  unread: () => apiFetch('/notifications/unread'),
+  markRead: (id) => apiFetch(`/notifications/${id}/read`, { method: 'PUT' }),
+  markAllRead: () => apiFetch('/notifications/read-all', { method: 'PUT' }),
+};
