@@ -7,10 +7,37 @@ const router = Router();
 
 async function getBusinessId(userId) {
   const result = await pool.query(
-    'SELECT business_id FROM business_members WHERE user_id = $1 LIMIT 1',
+    'SELECT business_id FROM business_members WHERE user_id = $1 ORDER BY created_at LIMIT 1',
     [userId]
   );
   return result.rows[0]?.business_id;
+}
+
+// DB has CHECK (sentiment_label IN ('positive','neutral','negative')) and
+// CHECK (sentiment_score BETWEEN 0 AND 100) — AI output isn't trusted to comply,
+// so normalize at this boundary or one off-label response kills the whole insert
+function normalizeAnalysis(a = {}) {
+  const label = String(a.sentimentLabel || 'neutral').trim().toLowerCase();
+  const score = Math.max(0, Math.min(100, Math.round(Number(a.sentimentScore) || 50)));
+  return {
+    sentimentLabel: ['positive', 'neutral', 'negative'].includes(label) ? label : 'neutral',
+    sentimentScore: score,
+    themes: Array.isArray(a.themes) ? a.themes : [],
+    emotions: Array.isArray(a.emotions) ? a.emotions : [],
+  };
+}
+
+function mapRow(a) {
+  return {
+    id: a.id,
+    reviewId: a.review_id,
+    sentimentScore: a.sentiment_score,
+    sentimentLabel: a.sentiment_label,
+    // themes/emotions are TEXT in SQLite — stored via JSON.stringify, must parse back
+    themes: JSON.parse(a.themes || '[]'),
+    emotions: JSON.parse(a.emotions || '[]'),
+    createdAt: a.created_at
+  };
 }
 
 // Get all analyses for business
@@ -26,17 +53,7 @@ router.get('/', authenticate, async (req, res) => {
       [businessId]
     );
 
-    const analyses = result.rows.map(a => ({
-      id: a.id,
-      reviewId: a.review_id,
-      sentimentScore: a.sentiment_score,
-      sentimentLabel: a.sentiment_label,
-      themes: a.themes,
-      emotions: a.emotions,
-      createdAt: a.created_at
-    }));
-
-    res.json({ analyses });
+    res.json({ analyses: result.rows.map(mapRow) });
   } catch {
     res.status(500).json({ error: 'Failed to fetch analyses' });
   }
@@ -48,41 +65,38 @@ router.post('/', authenticate, async (req, res) => {
     const businessId = await getBusinessId(req.userId);
     if (!businessId) return res.status(400).json({ error: 'No business found' });
 
-    const { reviewId, sentimentScore, sentimentLabel, themes, emotions } = req.body;
+    const norm = normalizeAnalysis(req.body);
 
-    // Upsert analysis
+    // INSERT..SELECT gated on ownership — review_id is globally UNIQUE, so an
+    // unguarded upsert let any user overwrite another tenant's analysis
     const result = await pool.query(
       `INSERT INTO ai_analyses (review_id, business_id, sentiment_score, sentiment_label, themes, emotions)
-       VALUES ($1, $2, $3, $4, $5, $6)
+       SELECT $1, $2, $3, $4, $5, $6
+       WHERE EXISTS (SELECT 1 FROM reviews WHERE id = $1 AND business_id = $2)
        ON CONFLICT (review_id) DO UPDATE SET
-         sentiment_score = EXCLUDED.sentiment_score,
-         sentiment_label = EXCLUDED.sentiment_label,
-         themes = EXCLUDED.themes,
-         emotions = EXCLUDED.emotions
+         sentiment_score = excluded.sentiment_score,
+         sentiment_label = excluded.sentiment_label,
+         themes = excluded.themes,
+         emotions = excluded.emotions
        RETURNING id, review_id, sentiment_score, sentiment_label, themes, emotions, created_at`,
-      [reviewId, businessId, sentimentScore, sentimentLabel, JSON.stringify(themes), JSON.stringify(emotions)]
+      [req.body.reviewId, businessId, norm.sentimentScore, norm.sentimentLabel,
+       JSON.stringify(norm.themes), JSON.stringify(norm.emotions)]
     );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ error: 'Review not found in your business' });
+    }
 
     const analysis = result.rows[0];
 
     // ponytail: fire-and-forget alert check — don't block the response
     checkAlert(businessId, {
-      review_id: reviewId,
-      sentiment_score: sentimentScore,
-      sentiment_label: sentimentLabel,
+      review_id: req.body.reviewId,
+      sentiment_score: norm.sentimentScore,
+      sentiment_label: norm.sentimentLabel,
     }).catch(() => {});
 
-    res.json({
-      analysis: {
-        id: analysis.id,
-        reviewId: analysis.review_id,
-        sentimentScore: analysis.sentiment_score,
-        sentimentLabel: analysis.sentiment_label,
-        themes: analysis.themes,
-        emotions: analysis.emotions,
-        createdAt: analysis.created_at
-      }
-    });
+    res.json({ analysis: mapRow(analysis) });
   } catch (err) {
     console.error('Add analysis error:', err);
     res.status(500).json({ error: 'Failed to add analysis' });
@@ -98,31 +112,37 @@ router.post('/bulk', authenticate, async (req, res) => {
     const { analyses } = req.body;
     if (!Array.isArray(analyses)) return res.status(400).json({ error: 'Analyses array required' });
 
+    // Only keep analyses for reviews this business actually owns
+    const owned = await pool.query('SELECT id FROM reviews WHERE business_id = $1', [businessId]);
+    const ownedIds = new Set(owned.rows.map(r => r.id));
+
     const values = [];
     const placeholders = [];
-    
-    analyses.forEach((a, i) => {
+
+    analyses.filter(a => ownedIds.has(a.reviewId)).forEach((a, i) => {
       const idx = i * 6;
       placeholders.push(`($${idx+1}, $${idx+2}, $${idx+3}, $${idx+4}, $${idx+5}, $${idx+6})`);
+      const norm = normalizeAnalysis(a);
       values.push(
         a.reviewId,
         businessId,
-        a.sentimentScore || 50,
-        a.sentimentLabel || 'neutral',
-        JSON.stringify(a.themes || []),
-        JSON.stringify(a.emotions || [])
+        norm.sentimentScore,
+        norm.sentimentLabel,
+        JSON.stringify(norm.themes),
+        JSON.stringify(norm.emotions)
       );
     });
+
+    if (!placeholders.length) return res.json({ count: 0 });
 
     const result = await pool.query(
       `INSERT INTO ai_analyses (review_id, business_id, sentiment_score, sentiment_label, themes, emotions)
        VALUES ${placeholders.join(', ')}
        ON CONFLICT (review_id) DO UPDATE SET
-         sentiment_score = EXCLUDED.sentiment_score,
-         sentiment_label = EXCLUDED.sentiment_label,
-         themes = EXCLUDED.themes,
-         emotions = EXCLUDED.emotions
-       RETURNING id, review_id, sentiment_score, sentiment_label, themes, emotions`,
+         sentiment_score = excluded.sentiment_score,
+         sentiment_label = excluded.sentiment_label,
+         themes = excluded.themes,
+         emotions = excluded.emotions`,
       values
     );
 
@@ -131,8 +151,5 @@ router.post('/bulk', authenticate, async (req, res) => {
     res.status(500).json({ error: 'Failed to bulk add analyses' });
   }
 });
-
-// Add unique constraint for upsert to work
-// Run this manually: ALTER TABLE ai_analyses ADD CONSTRAINT unique_review_id UNIQUE (review_id);
 
 export default router;

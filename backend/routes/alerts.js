@@ -42,7 +42,8 @@ router.post('/config', authenticate, async (req, res) => {
       `INSERT INTO alert_config (business_id, enabled, threshold_score, webhook_url, email_to)
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT(business_id) DO UPDATE SET
-         enabled = $2, threshold_score = $3, webhook_url = $4, email_to = $5,
+         enabled = excluded.enabled, threshold_score = excluded.threshold_score,
+         webhook_url = excluded.webhook_url, email_to = excluded.email_to,
          updated_at = datetime('now')`,
       [businessId, enabled ? 1 : 0, thresholdScore ?? 30, webhookUrl || null, emailTo || null]
     );

@@ -72,11 +72,11 @@ router.put('/:id', authenticate, async (req, res) => {
     }
 
     const result = await pool.query(
-      `UPDATE businesses 
+      `UPDATE businesses
        SET name = COALESCE($1, name),
            industry = COALESCE($2, industry),
            location = COALESCE($3, location),
-           updated_at = NOW()
+           updated_at = datetime('now')
        WHERE id = $4
        RETURNING id, name, industry, location, updated_at`,
       [name, industry, location, id]

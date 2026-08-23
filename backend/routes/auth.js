@@ -4,6 +4,10 @@ import jwt from 'jsonwebtoken';
 import { pool } from '../db.js';
 
 const router = Router();
+// ponytail: forgeable-token guard — in production a missing secret must fail loud, not fall back
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be set in production');
+}
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret';
 
 // Generate JWT
@@ -87,12 +91,13 @@ router.post('/login', async (req, res) => {
     }
 
     const result = await pool.query(
-      'SELECT id, email, password_hash, business_name, industry, location, onboarding_complete FROM users WHERE email = $1',
+      'SELECT id, email, password_hash, business_name, industry, location, subscription_tier, onboarding_complete FROM users WHERE email = $1',
       [email]
     );
 
     if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'No account found. Please sign up first.' });
+      // Generic message — distinct "no account" vs "bad password" enables email enumeration
+      return res.status(401).json({ error: 'Invalid email or password' });
     }
 
     const user = result.rows[0];
@@ -118,6 +123,7 @@ router.post('/login', async (req, res) => {
         industry: user.industry,
         location: user.location,
         onboardingComplete: user.onboarding_complete,
+        subscriptionTier: user.subscription_tier || 'free',
         business_id: bizResult.rows[0]?.id
       },
       token
@@ -138,11 +144,13 @@ router.post('/logout', (req, res) => {
 router.get('/me', authenticate, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT u.id, u.email, u.business_name, u.industry, u.location, u.onboarding_complete,
-              bm.business_id
+      `SELECT u.id, u.email, u.business_name, u.industry, u.location,
+              u.subscription_tier, u.onboarding_complete, bm.business_id
        FROM users u
        LEFT JOIN business_members bm ON u.id = bm.user_id
-       WHERE u.id = $1`,
+       WHERE u.id = $1
+       ORDER BY bm.created_at
+       LIMIT 1`,
       [req.userId]
     );
 
@@ -150,7 +158,21 @@ router.get('/me', authenticate, async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    res.json({ user: result.rows[0] });
+    // Same camelCase shape as login — /me used to return snake_case and wiped
+    // user.businessName on every page refresh
+    const u = result.rows[0];
+    res.json({
+      user: {
+        id: u.id,
+        email: u.email,
+        businessName: u.business_name,
+        industry: u.industry,
+        location: u.location,
+        subscriptionTier: u.subscription_tier || 'free',
+        onboardingComplete: u.onboarding_complete,
+        business_id: u.business_id
+      }
+    });
   } catch {
     res.status(500).json({ error: 'Failed to get user' });
   }
@@ -176,18 +198,22 @@ router.post('/forgot-password', async (req, res) => {
       { expiresIn: '1h' }
     );
 
-    // Store reset token with expiry
+    // Store reset token with expiry (SQLite dialect)
     await pool.query(
       `INSERT INTO password_resets (user_id, token, expires_at)
-       VALUES ($1, $2, NOW() + INTERVAL '1 hour')
-       ON CONFLICT (user_id) DO UPDATE SET token = $2, expires_at = NOW() + INTERVAL '1 hour'`,
+       VALUES ($1, $2, datetime('now', '+1 hour'))
+       ON CONFLICT (user_id) DO UPDATE SET token = excluded.token, expires_at = datetime('now', '+1 hour')`,
       [result.rows[0].id, resetToken]
     );
 
-    // In production, send email here. For now, log the token.
-    console.log(`Password reset token for ${email}: ${resetToken}`);
-    
-    res.json({ message: 'If an account exists, a reset link has been sent.', resetToken });
+    // ponytail: dev-only convenience — the reset link needs email delivery in prod;
+    // returning the token unconditionally was a full account-takeover hole
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`Password reset token for ${email}: ${resetToken}`);
+      return res.json({ message: 'If an account exists, a reset link has been sent.', resetToken });
+    }
+
+    res.json({ message: 'If an account exists, a reset link has been sent.' });
   } catch (err) {
     console.error('Forgot password error:', err);
     res.status(500).json({ error: 'Failed to process request' });
@@ -216,8 +242,8 @@ router.post('/reset-password', async (req, res) => {
 
     // Check if token exists and hasn't been used
     const resetResult = await pool.query(
-      `SELECT id FROM password_resets 
-       WHERE user_id = $1 AND token = $2 AND expires_at > NOW() AND used = FALSE`,
+      `SELECT id FROM password_resets
+       WHERE user_id = $1 AND token = $2 AND expires_at > datetime('now') AND used = FALSE`,
       [decoded.userId, token]
     );
 
@@ -229,7 +255,7 @@ router.post('/reset-password', async (req, res) => {
     const passwordHash = await bcrypt.hash(newPassword, 12);
 
     // Update password
-    await pool.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [
+    await pool.query("UPDATE users SET password_hash = $1, updated_at = datetime('now') WHERE id = $2", [
       passwordHash,
       decoded.userId
     ]);
@@ -247,21 +273,33 @@ router.post('/reset-password', async (req, res) => {
 // Update user
 router.put('/me', authenticate, async (req, res) => {
   try {
-    const { businessName, industry, location, onboardingComplete } = req.body;
-    
+    const { businessName, industry, location, onboardingComplete, subscriptionTier } = req.body;
+
     const result = await pool.query(
-      `UPDATE users 
+      `UPDATE users
        SET business_name = COALESCE($1, business_name),
            industry = COALESCE($2, industry),
            location = COALESCE($3, location),
            onboarding_complete = COALESCE($4, onboarding_complete),
-           updated_at = NOW()
-       WHERE id = $5
-       RETURNING id, email, business_name, industry, location, onboarding_complete`,
-      [businessName, industry, location, onboardingComplete, req.userId]
+           subscription_tier = COALESCE($5, subscription_tier),
+           updated_at = datetime('now')
+       WHERE id = $6
+       RETURNING id, email, business_name, industry, location, subscription_tier, onboarding_complete`,
+      [businessName, industry, location, onboardingComplete, subscriptionTier, req.userId]
     );
 
-    res.json({ user: result.rows[0] });
+    const u = result.rows[0];
+    res.json({
+      user: {
+        id: u.id,
+        email: u.email,
+        businessName: u.business_name,
+        industry: u.industry,
+        location: u.location,
+        subscriptionTier: u.subscription_tier || 'free',
+        onboardingComplete: u.onboarding_complete
+      }
+    });
   } catch {
     res.status(500).json({ error: 'Failed to update user' });
   }

@@ -7,7 +7,7 @@ const router = Router();
 // Get user's business ID
 async function getBusinessId(userId) {
   const result = await pool.query(
-    'SELECT business_id FROM business_members WHERE user_id = $1 LIMIT 1',
+    'SELECT business_id FROM business_members WHERE user_id = $1 ORDER BY created_at LIMIT 1',
     [userId]
   );
   return result.rows[0]?.business_id;
@@ -54,20 +54,31 @@ router.post('/', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Reviews array is required' });
     }
 
+    // ponytail: per-row sanitize — DB CHECK constraints would otherwise abort the
+    // whole multi-row INSERT because a single bad review 500'd the user's batch
+    // ponytail: no batch-size cap — better-sqlite3 allows 32766 params (~5400 rows); chunk if you ever import more
+    const clean = reviews
+      .map(r => ({
+        rawText: String(r.rawText || r.raw_text || '').trim(),
+        source: r.source || 'manual',
+        authorName: r.authorName || r.author_name || null,
+        starRating: Number(r.starRating || r.star_rating) || null,
+        reviewDate: r.reviewDate || r.review_date || new Date().toISOString().split('T')[0],
+      }))
+      .filter(r => r.rawText.length > 0)
+      .map(r => ({ ...r, starRating: r.starRating >= 1 && r.starRating <= 5 ? Math.round(r.starRating) : null }));
+
+    if (clean.length === 0) {
+      return res.status(400).json({ error: 'No valid reviews (rawText required)' });
+    }
+
     const values = [];
     const placeholders = [];
-    
-    reviews.forEach((r, i) => {
+
+    clean.forEach((r, i) => {
       const idx = i * 6;
       placeholders.push(`($${idx+1}, $${idx+2}, $${idx+3}, $${idx+4}, $${idx+5}, $${idx+6})`);
-      values.push(
-        businessId,
-        r.rawText || r.raw_text || '',
-        r.source || 'manual',
-        r.authorName || r.author_name || null,
-        r.starRating || r.star_rating || null,
-        r.reviewDate || r.review_date || new Date().toISOString().split('T')[0]
-      );
+      values.push(businessId, r.rawText, r.source, r.authorName, r.starRating, r.reviewDate);
     });
 
     const result = await pool.query(

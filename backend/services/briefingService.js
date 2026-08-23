@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { pool } from '../db.js';
+import { callGemini } from './geminiClient.js';
 
 const transporter = process.env.SMTP_HOST
   ? nodemailer.createTransport({
@@ -34,21 +35,19 @@ async function generateBriefingText(businessId) {
   const avgScore = analyses.length ? Math.round(totalScore / analyses.length) : 50;
   const topThemes = Object.entries(themeCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name]) => name);
 
-  // Try Gemini via backend proxy
+  // Try Gemini directly (shared client — the HTTP proxy route requires auth cookies)
   try {
-    const API_BASE = process.env.BACKEND_URL || 'http://localhost:3001';
-    const res = await fetch(`${API_BASE}/api/gemini/briefing`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        stats: { total: analyses.length, avgScore, negative: neg, topThemes: topThemes.map(name => ({ name })) },
-        recentReviews: reviews.slice(0, 5).map(r => r.raw_text),
-      }),
-    });
-    if (res.ok) {
-      const { briefing } = await res.json();
-      return briefing;
-    }
+    const briefing = await callGemini(
+      `Generate a 2-3 sentence "Daily Executive Briefing" for a business owner.
+Be concise, punchy, and actionable.
+Start with "Good morning/afternoon/evening,". State overall health. Highlight one warning or praise. Suggest one action.
+
+Stats: ${analyses.length} reviews. Avg Score: ${avgScore}/100. ${neg} negative.
+Top Themes: ${topThemes.join(', ')}.
+Recent: ${reviews.slice(0, 3).map(r => `"${r.raw_text}"`).join(' | ')}`,
+      'You are a brilliant C-suite Chief of Staff.'
+    );
+    if (briefing) return briefing.trim();
   } catch { /* fallback to local summary */ }
 
   // Fallback: generate summary without AI
@@ -65,10 +64,13 @@ async function sendEmail(to, subject, html) {
   return true;
 }
 
-// Run briefings for all enabled businesses — called by cron
-export async function runBriefings() {
+// Run briefings for all enabled businesses (or one, when scoped) — called by cron + manual trigger
+export async function runBriefings(businessId = null) {
   const { rows: configs } = await pool.query(
-    'SELECT * FROM briefing_config WHERE enabled = 1'
+    businessId
+      ? 'SELECT * FROM briefing_config WHERE enabled = 1 AND business_id = $1'
+      : 'SELECT * FROM briefing_config WHERE enabled = 1',
+    businessId ? [businessId] : []
   );
   const results = [];
   for (const cfg of configs) {
@@ -122,7 +124,7 @@ export async function runBriefings() {
       await sendEmail(emailTo, subject, html);
 
       await pool.query(
-        'UPDATE briefing_config SET last_sent_at = datetime("now"), updated_at = datetime("now") WHERE id = $1',
+        "UPDATE briefing_config SET last_sent_at = datetime('now'), updated_at = datetime('now') WHERE id = $1",
         [cfg.id]
       );
       results.push({ businessId: cfg.business_id, sent: true, email: emailTo });

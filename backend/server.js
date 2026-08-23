@@ -21,6 +21,10 @@ import { runBriefings } from './services/briefingService.js';
 
 const app = express();
 
+// Behind a reverse proxy req.ip would be the proxy's IP — every client would share
+// one rate-limit bucket and the whole site locks out after 100 requests
+app.set('trust proxy', 1);
+
 // Security middleware
 app.use(helmet());
 app.use(cors({

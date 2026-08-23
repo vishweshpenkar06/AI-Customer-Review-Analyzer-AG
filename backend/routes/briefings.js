@@ -38,7 +38,8 @@ router.post('/config', authenticate, async (req, res) => {
       `INSERT INTO briefing_config (business_id, enabled, frequency, time_of_day, day_of_week, email_to)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT(business_id) DO UPDATE SET
-         enabled = $2, frequency = $3, time_of_day = $4, day_of_week = $5, email_to = $6,
+         enabled = excluded.enabled, frequency = excluded.frequency, time_of_day = excluded.time_of_day,
+         day_of_week = excluded.day_of_week, email_to = excluded.email_to,
          updated_at = datetime('now')`,
       [businessId, enabled ? 1 : 0, frequency || 'daily', timeOfDay || '09:00', dayOfWeek ?? 1, emailTo || null]
     );
@@ -62,7 +63,8 @@ router.post('/trigger', authenticate, async (req, res) => {
     );
     if (!member.length) return res.status(403).json({ error: 'Not a member' });
 
-    const results = await runBriefings();
+    // ponytail: scoped to the caller's business — runBriefings() unscoped would run every tenant's briefing and leak their emails
+    const results = await runBriefings(businessId);
     res.json({ results });
   } catch (err) {
     res.status(500).json({ error: 'Briefing trigger failed: ' + err.message });

@@ -47,8 +47,8 @@ router.post('/config', authenticate, async (req, res) => {
       `INSERT INTO sync_config (business_id, platform, api_key, external_id, sync_interval_minutes)
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT(business_id) DO UPDATE SET
-         platform = $2, api_key = $3, external_id = $4,
-         sync_interval_minutes = $5, enabled = 1, updated_at = datetime('now')`,
+         platform = excluded.platform, api_key = excluded.api_key, external_id = excluded.external_id,
+         sync_interval_minutes = excluded.sync_interval_minutes, enabled = 1, updated_at = datetime('now')`,
       [businessId, platform, encrypt(apiKey), externalId, syncIntervalMinutes || 360]
     );
 

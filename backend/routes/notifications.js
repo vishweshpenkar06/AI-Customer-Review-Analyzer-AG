@@ -1,14 +1,28 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
+import { authenticate } from './auth.js';
 
 const router = Router();
 
+async function getBusinessId(userId) {
+  const result = await pool.query(
+    'SELECT business_id FROM business_members WHERE user_id = $1 ORDER BY created_at LIMIT 1',
+    [userId]
+  );
+  return result.rows[0]?.business_id;
+}
+
+// All notification routes require auth — these were previously open and read a
+// req.businessId that no middleware ever set (every call 500'd)
+
 // List notifications for current business
-router.get('/', async (req, res) => {
+router.get('/', authenticate, async (req, res) => {
   try {
+    const businessId = await getBusinessId(req.userId);
+    if (!businessId) return res.json({ notifications: [] });
     const { rows } = await pool.query(
       'SELECT * FROM notifications WHERE business_id = $1 ORDER BY created_at DESC LIMIT 50',
-      [req.businessId]
+      [businessId]
     );
     res.json({ notifications: rows });
   } catch (err) {
@@ -18,11 +32,13 @@ router.get('/', async (req, res) => {
 });
 
 // Unread count
-router.get('/unread', async (req, res) => {
+router.get('/unread', authenticate, async (req, res) => {
   try {
+    const businessId = await getBusinessId(req.userId);
+    if (!businessId) return res.json({ count: 0 });
     const { rows } = await pool.query(
       'SELECT COUNT(*) as count FROM notifications WHERE business_id = $1 AND read = 0',
-      [req.businessId]
+      [businessId]
     );
     res.json({ count: rows[0]?.count || 0 });
   } catch (err) {
@@ -31,9 +47,10 @@ router.get('/unread', async (req, res) => {
 });
 
 // Mark one as read
-router.put('/:id/read', async (req, res) => {
+router.put('/:id/read', authenticate, async (req, res) => {
   try {
-    await pool.query('UPDATE notifications SET read = 1 WHERE id = $1 AND business_id = $2', [req.params.id, req.businessId]);
+    const businessId = await getBusinessId(req.userId);
+    await pool.query('UPDATE notifications SET read = 1 WHERE id = $1 AND business_id = $2', [req.params.id, businessId]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: 'Failed' });
@@ -41,9 +58,10 @@ router.put('/:id/read', async (req, res) => {
 });
 
 // Mark all as read
-router.put('/read-all', async (req, res) => {
+router.put('/read-all', authenticate, async (req, res) => {
   try {
-    await pool.query('UPDATE notifications SET read = 1 WHERE business_id = $1 AND read = 0', [req.businessId]);
+    const businessId = await getBusinessId(req.userId);
+    await pool.query('UPDATE notifications SET read = 1 WHERE business_id = $1 AND read = 0', [businessId]);
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: 'Failed' });
