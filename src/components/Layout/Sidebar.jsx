@@ -21,6 +21,7 @@ const icons = {
 function NavLinkItem({ link, onClick }) {
   return (
     <NavLink to={link.to} onClick={onClick}
+      data-testid={`nav-${link.to.slice(1)}`}
       className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
       style={({ isActive }) => ({
         display: 'flex', alignItems: 'center', gap: '10px',

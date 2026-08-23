@@ -122,14 +122,15 @@ export default function App() {
             position="top-right"
             toastOptions={{
               style: {
-                background: '#1A2235',
-                color: '#F1F5F9',
-                border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: '10px',
+                background: 'var(--paper-raised)',
+                color: 'var(--text)',
+                border: '1px solid var(--border)',
+                boxShadow: 'var(--shadow-lg)',
+                borderRadius: '12px',
                 fontSize: '0.875rem',
               },
-              success: { iconTheme: { primary: '#10B981', secondary: '#fff' } },
-              error:   { iconTheme: { primary: '#F43F5E', secondary: '#fff' } },
+              success: { iconTheme: { primary: '#0d9488', secondary: '#fff' } },
+              error:   { iconTheme: { primary: '#e11d48', secondary: '#fff' } },
             }}
           />
         </ReviewProvider>

@@ -48,7 +48,7 @@ export default function Login() {
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div className="form-group">
               <label className="form-label">Email address</label>
-              <input id="login-email" type="email" className="form-input" placeholder="you@business.com"
+              <input id="login-email" data-testid="login-email" type="email" className="form-input" placeholder="you@business.com"
                 value={form.email} onChange={e => setForm({...form, email: e.target.value})} required/>
             </div>
             <div className="form-group">
@@ -59,7 +59,7 @@ export default function Login() {
               <input id="login-password" type="password" className="form-input" placeholder="Your password"
                 value={form.password} onChange={e => setForm({...form, password: e.target.value})} required/>
             </div>
-            <button type="submit" className="btn btn-primary" style={{ marginTop: '4px' }} disabled={loading}>
+            <button type="submit" data-testid="login-submit" className="btn btn-primary" style={{ marginTop: '4px' }} disabled={loading}>
               {loading ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Signing in...</> : 'Sign in'}
             </button>
           </form>

@@ -62,7 +62,7 @@ export default function Signup() {
               <input id="signup-password" type="password" className="form-input" placeholder="Min. 6 characters"
                 value={form.password} onChange={e => setForm({...form, password: e.target.value})} required/>
             </div>
-            <button type="submit" className="btn btn-primary" style={{ marginTop: '4px' }} disabled={loading}>
+            <button type="submit" data-testid="signup-submit" className="btn btn-primary" style={{ marginTop: '4px' }} disabled={loading}>
               {loading ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Creating account...</> : 'Create free account'}
             </button>
           </form>
