@@ -6,6 +6,7 @@ Turn customer reviews into business intelligence. Analyze sentiment, extract ins
 
 - **AI Sentiment Analysis** — Classify reviews as positive/neutral/negative with confidence scores
 - **Theme & Emotion Extraction** — Discover what topics and emotions customers mention most
+- **AI Action Plan** — One click turns negative reviews into 3–5 concrete weekly fixes with impact ratings
 - **AI Response Generator** — Get tone-matched responses (Professional, Friendly, Apologetic, Grateful)
 - **Auto-Responder Queue** — AI pre-drafts responses for critical reviews; approve or reject
 - **Custom Analysis Templates** — Domain-specific prompts for delivery speed, quality, hygiene, etc.
@@ -25,12 +26,22 @@ Turn customer reviews into business intelligence. Analyze sentiment, extract ins
 |-------|-----------|
 | Frontend | React 19 + Vite 8 |
 | Backend | Express.js + better-sqlite3 |
-| AI | Google Gemini 1.5 Flash (via backend proxy) |
+| AI | Google Gemini 1.5 Flash → Groq (Llama 3.3) → HuggingFace fallback chain |
 | Auth | bcrypt + JWT (httpOnly cookies) |
 | Charts | Recharts |
 | PDF | jsPDF |
 | CSV | PapaParse |
-| Styling | Custom dark glassmorphic design system |
+| Styling | Custom light/dark "warm paper" design system (DM Sans + Fraunces) |
+
+## Free API Keys (all tiers are free — no credit card, no trial)
+
+The app runs without any key (neutral fallbacks), but these unlock the full AI:
+
+| Key | Get it from | Covers |
+|-----|-------------|--------|
+| `GEMINI_API_KEY` | [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey) | Primary AI — analysis, briefings, drafts, chat, action plans |
+| `GROQ_API_KEY` | [console.groq.com/keys](https://console.groq.com/keys) | Automatic free fallback when Gemini is unavailable/rate-limited |
+| `HUGGINGFACE_API_KEY` | [hf.co/settings/tokens](https://hf.co/settings/tokens) | Second fallback (browser-side Oracle chat) |
 
 ## Getting Started
 
@@ -60,15 +71,34 @@ Set these in `backend/.env` (copy from `backend/.env.example`):
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `GEMINI_API_KEY` | Yes | Google Gemini API key for AI analysis |
-| `JWT_SECRET` | Yes | Random string for JWT signing (change in production) |
-| `HUGGINGFACE_API_KEY` | No | HuggingFace fallback for AI (optional) |
+| `JWT_SECRET` | Yes (prod) | Random string for JWT signing (required in production) |
+| `GEMINI_API_KEY` | No | Primary AI — free at aistudio.google.com/app/apikey |
+| `GROQ_API_KEY` | No | Free fallback AI — console.groq.com/keys |
+| `HUGGINGFACE_API_KEY` | No | Second fallback for AI |
 | `SYNC_ENCRYPTION_KEY` | No | 32-byte hex key for encrypting API keys at rest |
 | `SMTP_HOST` | No | SMTP server for briefing/alert emails |
 | `SMTP_PORT` | No | SMTP port (default 587) |
 | `SMTP_USER` | No | SMTP username |
 | `SMTP_PASS` | No | SMTP password |
 | `SMTP_FROM` | No | From address for emails |
+
+## Deployment
+
+**One container serves everything** — the Express backend hosts the built frontend, so a single free-tier web service covers API + app.
+
+### Docker
+```bash
+docker build -t reviewiq .
+docker run -p 3001:3001 -e JWT_SECRET=change-me -e GEMINI_API_KEY=xxx -v reviewiq-data:/data reviewiq
+# App + API on http://localhost:3001
+```
+
+### Render.com (free)
+1. Push this repo to GitHub
+2. Render → **New → Blueprint** → select the repo (uses `render.yaml`)
+3. Paste your free `GEMINI_API_KEY` when prompted — done
+
+> ponytail note: free tiers without persistent disks reset SQLite on redeploy. Attach a disk/volume (Render paid, Fly.io free allowance) or point `DB_PATH` at managed storage for durable data.
 
 ### Auto-Sync Reviews
 

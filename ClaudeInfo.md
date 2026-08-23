@@ -41,7 +41,9 @@
 | Security | Helmet + CORS + express-rate-limit | 7.x / 2.x / 7.x |
 | Email | nodemailer (SMTP, optional) | 9.x |
 | AI Primary | Google Gemini 1.5 Flash | via backend proxy (`backend/services/geminiClient.js`) |
-| AI Fallback | HuggingFace free tier | proxied server-side via `/api/huggingface/chat` |
+| AI Fallback 1 | Groq (Llama 3.3 70B) | free tier, automatic fallback inside `callGemini()` |
+| AI Fallback 2 | HuggingFace free tier | proxied server-side via `/api/huggingface/chat` |
+| Deployment | Single container: Express serves built SPA | `Dockerfile`, `render.yaml` blueprint |
 | Browser testing | Reticle MCP + SDK | see `.reticle.json`, `src/reticle-dev.js` |
 | Testing | Vitest + @testing-library/react + jsdom; Node test runner for backend | |
 
@@ -133,8 +135,9 @@ node server.js          # Or: npm run dev (with nodemon)
 PORT=3001
 DB_PATH=./reviewiq.db
 JWT_SECRET=random-long-string          # REQUIRED in production (server refuses to boot without it)
-GEMINI_API_KEY=...                     # Optional — HuggingFace proxy works without it
-HUGGINGFACE_API_KEY=...                # Optional fallback AI
+GEMINI_API_KEY=...                     # Optional primary AI — free at aistudio.google.com/app/apikey
+GROQ_API_KEY=...                       # Optional free fallback — console.groq.com/keys
+HUGGINGFACE_API_KEY=...                # Optional second fallback
 SYNC_ENCRYPTION_KEY=<64 hex chars>     # Required for review auto-sync config saves
 FRONTEND_URL=http://localhost:5173
 NODE_ENV=development                   # 'production' hides reset tokens, enables secure cookies
@@ -199,7 +202,8 @@ Backend tests spin up the real Express app against an in-memory SQLite DB — no
 - POST `/` — INSERT..SELECT gated on review ownership (cross-tenant writes rejected); normalizes label/score at boundary
 - POST `/bulk` — filters to owned reviewIds first
 
-### Gemini AI (`/api/gemini`) — POST `/analyze`, `/briefing`, `/draft`, `/chat`, `/custom`, `/test-key`
+### Gemini AI (`/api/gemini`) — POST `/analyze`, `/briefing`, `/draft`, `/chat`, `/custom`, `/recommendations`, `/test-key`
+`/recommendations` is Agent 6 (AI Action Plan): turns stats + negative reviews into 3-5 concrete to-dos; the Dashboard renders it with an offline heuristic fallback when AI is unavailable.
 ### HuggingFace (`/api/huggingface`) — POST `/chat` (server-side key proxy)
 ### Businesses (`/api/businesses`) — full CRUD + members invite/role/remove
 ### Sync (`/api/sync`) — GET/POST `/config`, PUT `/config/:bid/toggle`, DELETE `/config/:bid`, POST `/trigger`
@@ -212,7 +216,8 @@ Backend tests spin up the real Express app against an in-memory SQLite DB — no
 ## 8. AI Architecture
 
 ```
-Frontend agent call → Backend proxy (Gemini) → [fallback] HuggingFace proxy → neutral sentinel result
+callGemini() → Gemini (if key) → Groq llama-3.3-70b (if key) → error
+Frontend agents: backend proxy → [fallback] HuggingFace proxy → neutral sentinel result
 ```
 
 Five agents: Analyst (`/analyze`), Executive Recon (`/briefing`), Drafter (`/draft`), Oracle (`/chat`), Custom Templates (`/custom`). The frontend `geminiService.withFallback()` wraps each; `unifiedAI` provides the HF fallback through the backend proxy (no client keys anywhere).
@@ -292,6 +297,11 @@ npm run test:integration  # Backend node --test suite
 # Backend
 cd backend && npm run dev # nodemon
 npm start                 # production
+
+# Deploy (single container — API + SPA on PORT)
+docker build -t reviewiq .
+docker run -p 3001:3001 -e JWT_SECRET=... -v reviewiq-data:/data reviewiq
+# Or: Render → New → Blueprint (render.yaml)
 ```
 
 ---
