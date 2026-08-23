@@ -14,10 +14,12 @@
 4. **Auto-responds** — AI pre-drafts responses for critical (low-rating) reviews in a queue
 5. **Runs custom analysis** — domain-specific templates (delivery speed, quality, hygiene, etc.)
 6. **Chats with data** — RAG-based AI Oracle answers natural language questions about review data
-7. **Shows trends** — 6+ charts: sentiment over time, rating distribution, emotion cloud, theme frequency
-8. **Generates executive briefings** — AI-written daily summaries of review health
-9. **Exports reports** — PDF (professional C-suite format) and CSV/Excel raw data exports
+7. **Shows trends** — charts: sentiment over time, rating distribution, theme frequency, heatmap
+8. **Generates executive briefings** — AI-written summaries, schedulable daily/weekly via email (SMTP)
+9. **Exports reports** — PDF (executive format) and CSV/Excel raw data exports
 10. **Multi-business support** — users can create/switch between businesses with team access
+11. **Auto-syncs reviews** — pulls from Google Business Profile / Yelp on an interval (API keys encrypted at rest)
+12. **Fires sentiment alerts** — Slack webhook + email when negative reviews arrive; in-app notification feed
 
 ---
 
@@ -26,21 +28,22 @@
 | Layer | Technology | Version |
 |-------|-----------|---------|
 | Frontend | React | 19.2.4 |
-| Build Tool | Vite | 8.0.1 |
+| Build Tool | Vite (rolldown) | 8.0.1 |
 | Routing | react-router-dom | 7.13.2 |
 | Charts | Recharts | 3.8.1 |
-| PDF Export | jsPDF + jspdf-autotable | 4.2.1 / 5.0.8 |
+| PDF Export | jsPDF + jspdf-autotable | 4.x / **5.x (standalone `autoTable(doc, opts)` API)** |
 | CSV Parsing | PapaParse | 5.5.3 |
 | Spreadsheets | xlsx | 0.18.5 |
 | Notifications | react-hot-toast | 2.6.0 |
-| Backend | Express.js | 4.18.2 |
-| Database | SQLite (better-sqlite3) | 12.11.1 |
-| Auth | JWT + bcryptjs + cookie-parser | 9.0.2 / 2.4.3 / 1.4.6 |
-| Security | Helmet + CORS + express-rate-limit | 7.1.0 / 2.8.5 / 7.1.5 |
-| AI Primary | Google Gemini 1.5 Flash | via backend proxy |
-| AI Fallback | HuggingFace Free Tier | direct from browser |
-| Testing | Vitest + @testing-library/react + jsdom | 4.1.9 / 16.3.2 / 29.1.1 |
-| Linting | ESLint + react-hooks + react-refresh | 9.39.4 / 7.0.1 / 0.5.2 |
+| Backend | Express.js | 4.x |
+| Database | SQLite (better-sqlite3) | 12.x |
+| Auth | JWT + bcryptjs + cookie-parser | 9.x / 2.x / 1.x |
+| Security | Helmet + CORS + express-rate-limit | 7.x / 2.x / 7.x |
+| Email | nodemailer (SMTP, optional) | 9.x |
+| AI Primary | Google Gemini 1.5 Flash | via backend proxy (`backend/services/geminiClient.js`) |
+| AI Fallback | HuggingFace free tier | proxied server-side via `/api/huggingface/chat` |
+| Browser testing | Reticle MCP + SDK | see `.reticle.json`, `src/reticle-dev.js` |
+| Testing | Vitest + @testing-library/react + jsdom; Node test runner for backend | |
 
 ---
 
@@ -48,85 +51,63 @@
 
 ```
 AI Customer Review Analyzer AG/
-├── src/                              # Frontend (React)
-│   ├── App.jsx                       # Root component — Router, Auth, Review providers
-│   ├── main.jsx                      # Entry point
-│   ├── index.css                     # Global dark glassmorphic design system
+├── .reticle.json                      # Reticle browser-testing config (framework: vite-react)
+├── src/                               # Frontend (React)
+│   ├── App.jsx                       # Root component — Router, Auth/Review/Theme providers, Toaster
+│   ├── main.jsx                      # Entry point (+ dev-only dynamic import of reticle-dev)
+│   ├── reticle-dev.js                # Dev-only Reticle capability registration (testids/signals/stores)
+│   ├── index.css                     # Design system: light+dark tokens ([data-theme='dark']), components
 │   ├── pages/                        # 16 page components (all lazy-loaded):
-│   │   ├── Landing.jsx               # Public landing page
-│   │   ├── Login.jsx                 # Email/password login
-│   │   ├── Signup.jsx                # Account creation
-│   │   ├── ForgotPassword.jsx        # Password reset request
-│   │   ├── ResetPassword.jsx         # Password reset form
-│   │   ├── Onboarding.jsx            # 4-step wizard for new users
-│   │   ├── Dashboard.jsx             # Main dashboard with charts & stats
-│   │   ├── UploadReviews.jsx         # Paste text or CSV import
+│   │   ├── Landing.jsx               # Public landing page (hero, pricing, testimonials)
+│   │   ├── Login.jsx / Signup.jsx    # Auth forms (data-testids: login-email/-password/-submit)
+│   │   ├── ForgotPassword.jsx        # Password reset request (token returned in dev only)
+│   │   ├── ResetPassword.jsx         # Password reset form (/reset-password/:token)
+│   │   ├── Onboarding.jsx            # Wizard for new users
+│   │   ├── Dashboard.jsx             # Bento-grid dashboard: briefing, stats, charts, activity
+│   │   ├── UploadReviews.jsx         # Paste text or drag-drop CSV with column mapping modal
 │   │   ├── ReviewExplorer.jsx        # Browse/search/filter all reviews
-│   │   ├── Trends.jsx                # 6+ charts: sentiment, ratings, emotions
+│   │   ├── Trends.jsx                # Charts: sentiment over time, themes, emotions
 │   │   ├── AutoResponder.jsx         # AI drafts responses for critical reviews
-│   │   ├── ReviewChat.jsx            # AI Oracle — RAG chat with review data
+│   │   ├── ReviewChat.jsx            # AI Oracle — RAG chat + voice input/output
 │   │   ├── ResponseGenerator.jsx     # Manual AI response composer
 │   │   ├── CustomAnalysis.jsx        # Domain-specific analysis templates
-│   │   ├── Reports.jsx               # PDF/CSV/Excel export
-│   │   └── Settings.jsx              # Profile, API key, subscription, data backup
+│   │   ├── Reports.jsx               # PDF/CSV/Excel export with time-range filter
+│   │   └── Settings.jsx              # Profile, theme, sync, briefings, alerts, backup, subscription
 │   ├── components/
 │   │   ├── Layout/
-│   │   │   ├── Sidebar.jsx           # Navigation sidebar (responsive)
-│   │   │   └── Header.jsx            # Top header bar
+│   │   │   ├── Sidebar.jsx           # Responsive nav (data-testids: nav-dashboard, nav-upload, ...)
+│   │   │   └── Header.jsx            # Title bar, command palette, notification bell + polling
 │   │   ├── UI/
-│   │   │   ├── Modal.jsx             # Reusable modal component
-│   │   │   ├── StatCard.jsx          # Stats display card
-│   │   │   ├── SentimentBadge.jsx    # Color-coded sentiment label
-│   │   │   ├── ThemeChip.jsx         # Theme tag chip
-│   │   │   ├── SkeletonCard.jsx      # Loading skeleton
-│   │   │   ├── EmptyState.jsx        # Empty state placeholder
-│   │   │   ├── CommandPalette.jsx    # Cmd+K command palette
-│   │   │   ├── KeyboardShortcuts.jsx # Keyboard shortcut handler + modal
-│   │   │   └── StatusComponents.jsx  # Status indicators
-│   │   ├── BriefingScheduler.js       # Backend briefing scheduler (used by cron)
+│   │   │   ├── Modal.jsx, StatCard.jsx, SentimentBadge.jsx, ThemeChip.jsx
+│   │   │   ├── EmptyState.jsx, CommandPalette.jsx, KeyboardShortcuts.jsx, ProgressRing.jsx
 │   │   ├── BusinessSwitcher.jsx      # Multi-business switching
 │   │   └── ErrorBoundary.jsx         # React error boundary
 │   ├── context/
-│   │   ├── AuthContext.jsx            # Auth state (JWT, login/signup/logout)
-│   │   └── ReviewContext.jsx          # Review data state + all CRUD operations
+│   │   ├── AuthContext.jsx            # Auth state (JWT in localStorage 'reviewiq_token')
+│   │   ├── ReviewContext.jsx          # Reviews/analyses/responses/chat/drafts + computed stats
+│   │   └── ThemeContext.jsx           # Light/dark; sets [data-theme] on <html>, persists to localStorage
 │   ├── hooks/
-│   │   └── useDebounce.js            # Debounce hook
+│   │   ├── useDebounce.js, useTheme.js
 │   ├── services/
-│   │   ├── api.js                    # HTTP client (authAPI, reviewsAPI, analysesAPI, geminiAPI, businessesAPI)
-│   │   ├── geminiService.js          # 5 AI agents with retry/caching + HuggingFace fallback
-│   │   ├── unifiedAI.js              # Multi-provider abstraction (Gemini → HuggingFace → fallback)
-│   │   ├── huggingface.js            # HuggingFace Inference API client
-│   │   ├── voiceService.js           # Voice input support
-│   │   ├── briefingScheduler.js      # Executive briefing scheduling
-│   │   └── exportService.js          # PDF/CSV/Excel export
-│   ├── styles/
-│   │   └── responsive.js             # Responsive style injection
-│   └── test/
-│       ├── setup.js                  # Vitest setup (localStorage mock, crypto, fetch)
-│       ├── components/               # UI component tests
-│       └── services/                 # Service tests
-├── backend/                          # Express.js API server
-│   ├── server.js                     # Express app (port 3001), middleware, routes
-│   ├── db.js                         # SQLite database (better-sqlite3), schema creation
-│   ├── migrate.js                    # Database migration script
-│   ├── schema.sql                    # Full PostgreSQL schema (reference)
-│   ├── routes/
-│   │   ├── auth.js                   # POST /signup, /login, /logout, GET /me, PUT /me, POST /forgot-password, /reset-password
-│   │   ├── reviews.js                # GET /, POST /, DELETE /:id, DELETE / (all)
-│   │   ├── analyses.js               # GET /, POST /, POST /bulk
-│   │   ├── gemini.js                 # POST /analyze, /briefing, /draft, /chat, /custom, /test-key
-│   │   └── businesses.js             # GET /, POST /, PUT /:id, GET /:id/members, POST /:id/invite, PUT /:id/members/:userId, DELETE /:id/members/:userId, DELETE /:id
-│   ├── middleware/
-│   │   ├── validation.js             # Request validation
-│   │   └── logger.js                 # Request/error logging
-│   ├── tests/
-│   │   └── integration.test.js       # Full-stack integration test
-│   └── .env                          # Environment config (not committed)
-├── eslint.config.js                  # ESLint config (flat config format)
-├── vite.config.js                    # Vite + Vitest config
-├── package.json                      # Frontend dependencies
-├── backend/package.json              # Backend dependencies
-└── dist/                             # Build output
+│   │   ├── api.js                    # HTTP client: auth/reviews/analyses/gemini/businesses/sync/briefings/alerts/notifications APIs
+│   │   ├── geminiService.js          # 5 AI agents w/ backend→HuggingFace fallback chain
+│   │   ├── unifiedAI.js              # HF provider singleton (server-proxied, no client key)
+│   │   ├── huggingface.js            # HF proxy client + FREE_MODELS/TASK_MODELS catalog
+│   │   ├── voiceService.js           # Web Speech API; onStateChange() is a listener registry
+│   │   └── exportService.js          # PDF (autoTable v5 standalone) / Excel / hardened CSV export
+│   ├── styles/responsive.js          # Injected responsive styles
+│   └── test/                         # Vitest suites (components, services, hooks, context)
+├── backend/                           # Express.js API server (port 3001)
+│   ├── server.js                     # App, rate limiters (trust proxy=1), setInterval crons
+│   ├── db.js                         # SQLite schema (13 tables) + pg-style pool wrapper ($n → named params)
+│   ├── services/
+│   │   ├── geminiClient.js           # Shared callGemini()/cleanJSON() — used by routes AND briefingService
+│   │   ├── reviewSync.js, briefingService.js, alertService.js, crypto.js
+│   │   ├── middleware/logger.js, validation.js
+│   └── test/                         # integration.test.js, upsertReviews.test.js, regressions.test.js
+├── AGENTS.md                          # Ponytail (lazy senior dev) working rules
+├── SKILL.md                           # Reticle skill (setup/test modes for browser verification)
+└── ClaudeInfo.md                      # This file
 ```
 
 ---
@@ -151,10 +132,12 @@ node server.js          # Or: npm run dev (with nodemon)
 ```
 PORT=3001
 DB_PATH=./reviewiq.db
-JWT_SECRET=your-super-secret-jwt-key-change-this-in-production
-GEMINI_API_KEY=your-gemini-api-key-here    # Optional — HuggingFace works without it
+JWT_SECRET=random-long-string          # REQUIRED in production (server refuses to boot without it)
+GEMINI_API_KEY=...                     # Optional — HuggingFace proxy works without it
+HUGGINGFACE_API_KEY=...                # Optional fallback AI
+SYNC_ENCRYPTION_KEY=<64 hex chars>     # Required for review auto-sync config saves
 FRONTEND_URL=http://localhost:5173
-NODE_ENV=development
+NODE_ENV=development                   # 'production' hides reset tokens, enables secure cookies
 ```
 
 ---
@@ -162,285 +145,166 @@ NODE_ENV=development
 ## 5. How to Test & Lint
 
 ```bash
-# Run all tests
-npm test
+npm test                    # Frontend Vitest suites (67 tests)
+npm run lint                # ESLint (flat config) — must be clean before commit
+npm run build               # Production build to dist/
 
-# Run tests in watch mode
-npm run test:watch
-
-# Run lint
-npm run lint
-
-# Run build
-npm run build
-
-# Run backend integration tests (requires backend running)
-cd backend && node tests/integration.test.js
+npm run test:integration    # Backend node:test suites (smoke + dedup + regressions, :memory: SQLite)
 ```
 
-**Test configuration** (`vite.config.js`):
-- Environment: jsdom
-- Setup file: `src/test/setup.js` (mocks localStorage, crypto, fetch, navigator.clipboard)
-- Vitest globals enabled (describe, it, expect, vi available without import)
-- Excludes: `backend/**`, `node_modules/**`
-
-**Note**: Some tests in `.mimocode/node_modules/zod/` fail due to missing dependencies — these are third-party test files, not project tests.
+Backend tests spin up the real Express app against an in-memory SQLite DB — no mocks for the DB layer.
 
 ---
 
-## 6. Database Schema (SQLite in production)
+## 6. Database Schema (SQLite)
 
-**8 tables** (created automatically by `backend/db.js`):
+**13 tables**, created automatically by `backend/db.js` on first query:
 
 | Table | Purpose | Key Fields |
 |-------|---------|------------|
 | `users` | User accounts | id, email, password_hash, business_name, industry, subscription_tier, onboarding_complete |
 | `businesses` | Multi-tenancy | id, owner_id (→users), name, industry, location |
-| `business_members` | Team access | id, business_id (→businesses), user_id (→users), role (owner/admin/member) |
-| `reviews` | Customer reviews | id, business_id (→businesses), raw_text, source, author_name, star_rating, review_date |
-| `ai_analyses` | AI analysis results | id, review_id (→reviews), business_id (→businesses), sentiment_score (0-100), sentiment_label (positive/neutral/negative), themes (JSON), emotions (JSON) |
-| `responses` | AI-generated responses | id, review_id (→reviews), business_id (→businesses), response_text, tone, status (draft/approved/sent) |
-| `draft_queue` | Auto-responder queue | id, business_id (→businesses), review_id (→reviews), draft_text, tone, status (pending/approved/rejected) |
-| `chat_history` | AI Oracle chat logs | id, business_id (→businesses), role (user/assistant), text |
-| `password_resets` | Password reset tokens | id, user_id (→users), token, expires_at, used |
+| `business_members` | Team access | id, business_id, user_id, role (owner/admin/member), UNIQUE(business_id,user_id) |
+| `reviews` | Customer reviews | id, business_id, raw_text, source, author_name, star_rating (CHECK 1-5), review_date, external_id, UNIQUE(business_id,source,external_id) |
+| `ai_analyses` | AI results | id, review_id (**globally UNIQUE**), business_id, sentiment_score (CHECK 0-100), sentiment_label (CHECK positive/neutral/negative), themes/emotions (JSON TEXT) |
+| `responses` | AI-generated responses | id, review_id, business_id, response_text, tone, status |
+| `draft_queue` | Auto-responder queue | id, business_id, review_id, draft_text, status (pending/approved/rejected) |
+| `chat_history` | Oracle chat logs | id, business_id, role, text |
+| `password_resets` | Reset tokens | id, user_id (UNIQUE), token, expires_at, used |
+| `sync_config` | Auto-sync setup | business_id UNIQUE, platform, api_key (encrypted), external_id, sync_interval_minutes |
+| `briefing_config` | Scheduled briefings | business_id UNIQUE, enabled, frequency, time_of_day, day_of_week, email_to |
+| `alert_config` | Sentiment alerts | business_id UNIQUE, threshold_score, webhook_url, email_to |
+| `notifications` | In-app feed | business_id, type, title, body, read |
 
-**Note**: The actual database is SQLite (using `better-sqlite3`). The `schema.sql` file contains the PostgreSQL version as reference. The SQLite schema is created inline in `backend/db.js`.
+**Critical detail:** the `pool.query()` wrapper passes `$1`-style SQL through *unchanged* — `$1` is a valid SQLite named parameter — and binds `{1: value, 2: value}`. This means queries may reference `$n` multiple times (upserts, INSERT..SELECT guards). Do NOT "simplify" this back to `?` placeholder conversion; that broke every rereferencing query.
 
 ---
 
 ## 7. API Endpoints (Backend)
 
 ### Auth (`/api/auth`)
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| POST | `/signup` | No | Create account + default business |
-| POST | `/login` | No | Login, returns JWT |
-| POST | `/logout` | Yes | Clear token cookie |
-| GET | `/me` | Yes | Get current user + business |
-| PUT | `/me` | Yes | Update user profile |
-| POST | `/forgot-password` | No | Send reset token |
-| POST | `/reset-password` | No | Reset password with token |
+| Method | Endpoint | Notes |
+|--------|----------|-------|
+| POST | `/signup` | Creates user + default business + owner membership |
+| POST | `/login` | Generic error message (anti-enumeration); returns camelCase user incl. `subscriptionTier` |
+| POST | `/logout` | Clears cookie |
+| GET | `/me` | Returns camelCase user (same shape as login!) |
+| PUT | `/me` | Partial update incl. `subscriptionTier`; returns camelCase |
+| POST | `/forgot-password` | Token stored + returned in JSON **only when NODE_ENV !== production** |
+| POST | `/reset-password` | Validates JWT reset token vs password_resets table |
 
-### Reviews (`/api/reviews`)
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| GET | `/` | Yes | Get all reviews for user's business |
-| POST | `/` | Yes | Add reviews (bulk) |
-| DELETE | `/:id` | Yes | Delete single review |
-| DELETE | `/` | Yes | Delete all reviews + analyses + responses |
-
+### Reviews (`/api/reviews`) — GET `/`, POST `/` (bulk, per-row sanitized), DELETE `/:id`, DELETE `/`
 ### Analyses (`/api/analyses`)
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| GET | `/` | Yes | Get all analyses |
-| POST | `/` | Yes | Add/update analysis (upsert by review_id) |
-| POST | `/bulk` | Yes | Bulk add analyses |
+- GET `/` — themes/emotions returned as parsed arrays
+- POST `/` — INSERT..SELECT gated on review ownership (cross-tenant writes rejected); normalizes label/score at boundary
+- POST `/bulk` — filters to owned reviewIds first
 
-### Gemini AI (`/api/gemini`)
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| POST | `/analyze` | Yes | Batch sentiment analysis |
-| POST | `/briefing` | Yes | Generate executive briefing |
-| POST | `/draft` | Yes | Draft response to review |
-| POST | `/chat` | Yes | AI Oracle RAG chat |
-| POST | `/custom` | Yes | Custom template analysis |
-| POST | `/test-key` | Yes | Test API key validity |
-
-### Businesses (`/api/businesses`)
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| GET | `/` | Yes | List user's businesses |
-| POST | `/` | Yes | Create business |
-| PUT | `/:id` | Yes | Update business |
-| GET | `/:id/members` | Yes | List team members |
-| POST | `/:id/invite` | Yes | Invite member |
-| PUT | `/:id/members/:userId` | Yes | Update member role |
-| DELETE | `/:id/members/:userId` | Yes | Remove member |
-| DELETE | `/:id` | Yes | Delete business (owner only) |
+### Gemini AI (`/api/gemini`) — POST `/analyze`, `/briefing`, `/draft`, `/chat`, `/custom`, `/test-key`
+### HuggingFace (`/api/huggingface`) — POST `/chat` (server-side key proxy)
+### Businesses (`/api/businesses`) — full CRUD + members invite/role/remove
+### Sync (`/api/sync`) — GET/POST `/config`, PUT `/config/:bid/toggle`, DELETE `/config/:bid`, POST `/trigger`
+### Briefings (`/api/briefings`) — GET/POST `/config`, POST `/trigger` (scoped to caller's business only)
+### Alerts (`/api/alerts`) — GET/POST `/config`
+### Notifications (`/api/notifications`) — all authenticated: GET `/`, GET `/unread`, PUT `/:id/read`, PUT `/read-all`
 
 ---
 
-## 8. AI Architecture (5 Agents)
-
-The app uses a **multi-provider fallback system**:
+## 8. AI Architecture
 
 ```
-Frontend Request → Backend Proxy (Gemini) → HuggingFace (Free Tier) → Neutral Fallback
+Frontend agent call → Backend proxy (Gemini) → [fallback] HuggingFace proxy → neutral sentinel result
 ```
 
-### Agent 1: The Analyst (`/api/gemini/analyze`)
-- **Purpose**: Batch sentiment analysis of reviews
-- **Input**: Array of review texts + industry
-- **Output**: `{ analyses: [{ sentimentScore, sentimentLabel, themes, emotions }] }`
-- **Model**: Gemini 1.5 Flash / DeepSeek R1 (HuggingFace)
+Five agents: Analyst (`/analyze`), Executive Recon (`/briefing`), Drafter (`/draft`), Oracle (`/chat`), Custom Templates (`/custom`). The frontend `geminiService.withFallback()` wraps each; `unifiedAI` provides the HF fallback through the backend proxy (no client keys anywhere).
 
-### Agent 2: The Executive Recon (`/api/gemini/briefing`)
-- **Purpose**: Generate 2-3 sentence daily executive briefing
-- **Input**: Stats (total, avgScore, negative count, top themes) + recent review texts
-- **Output**: `{ briefing: "Good morning/afternoon..." }`
-- **Model**: Gemini 1.5 Flash / Llama 3.1 (HuggingFace)
+Scheduled briefings (`briefingService.runBriefings(businessId?)`) call `callGemini()` directly from `geminiClient.js` — they must NOT HTTP-call `/api/gemini/*` (that route requires auth cookies).
 
-### Agent 3: The Drafter (`/api/gemini/draft`)
-- **Purpose**: Draft response to a specific review
-- **Input**: reviewText, tone, businessName, industry
-- **Output**: `{ draft: "Thank you for your feedback..." }`
-- **Model**: Gemini 1.5 Flash / Mistral 7B (HuggingFace)
-
-### Agent 4: The Oracle (`/api/gemini/chat`)
-- **Purpose**: RAG-based chat with review data
-- **Input**: query, recent reviews, chat history
-- **Output**: `{ response: "Based on your reviews..." }`
-- **Model**: Gemini 1.5 Flash / DeepSeek R1 (HuggingFace)
-
-### Agent 5: Custom Analysis (`/api/gemini/custom`)
-- **Purpose**: Domain-specific template analysis
-- **Input**: reviewText, template, industry
-- **Output**: `{ result: { summary, score, findings, recommendations } }`
-- **Model**: Gemini 1.5 Flash / Llama 3.1 (HuggingFace)
-
-### HuggingFace Free Models
-| Model | ID | Best For |
-|-------|-----|----------|
-| DeepSeek R1 | `deepseek-ai/DeepSeek-R1` | Reasoning, analysis |
-| Llama 3.1 | `meta-llama/Llama-3.1-8B-Instruct` | General chat, structured output |
-| Mistral 7B | `mistralai/Mistral-7B-Instruct-v0.3` | Creative writing, drafting |
-| Phi-3 Mini | `microsoft/Phi-3-mini-128k-instruct` | Code, technical |
-| Qwen 2.5 | `Qwen/Qwen2.5-7B-Instruct` | Multilingual |
+Sentiment labels/scores from any AI are normalized at `analyses.js` insert time because SQLite CHECK constraints reject anything outside `positive|neutral|negative` and 0–100.
 
 ---
 
 ## 9. Key Patterns & Conventions
 
 ### State Management
-- **AuthContext** (`src/context/AuthContext.jsx`): JWT-based auth, stores token in localStorage as `reviewiq_token`, user state includes business_id, businessName, industry, subscriptionTier
-- **ReviewContext** (`src/context/ReviewContext.jsx`): All review data, loaded from backend API on auth. Provides: reviews, analyses, responses, chatHistory, draftQueue, executiveBriefing, plus CRUD methods and computed stats
-
-### Data Flow
-```
-User Action → Context Method → Backend API → SQLite → Response → Context Update → React Re-render
-```
+- **AuthContext**: JWT in localStorage `reviewiq_token`; user object is camelCase everywhere (backend guarantees this).
+- **ReviewContext**: loads reviews+analyses from API per user; exposes CRUD + `getStats()/getHeatmapData()/getTrendData()`.
 
 ### Route Protection
-- `PrivateRoute`: Wraps authenticated pages, redirects to `/login` if not logged in
-- `PublicOnlyRoute`: Wraps auth pages, redirects to `/dashboard` if already logged in
-- `AppShell`: Adds sidebar + header layout to protected pages
+- `PrivateRoute` / `PublicOnlyRoute` wrappers; `AppShell` adds Sidebar+Header.
 
-### Component Conventions
-- All page components are in `src/pages/` and are lazy-loaded via `React.lazy()`
-- Shared UI components are in `src/components/UI/`
-- Layout components (Sidebar, Header) are in `src/components/Layout/`
-- Context providers export custom hooks: `useAuth()`, `useReviews()`
+### Styling (design system in `src/index.css`)
+- Warm "paper" palette, DM Sans UI + Fraunces display serif.
+- Light + dark themes via CSS custom properties under `[data-theme='dark']`; ThemeContext toggles the attribute.
+- A block of legacy token aliases (`--bg-secondary`, `--accent`, `--danger`, `--text-muted`, …) maps older inline-style names onto the real palette. If you rename a core token, update aliases in one place.
+- No Tailwind/CSS modules — global classes (.card/.btn/.badge/…) + inline styles referencing vars.
+- Never hardcode hex colors in JSX; use `var(--…)` so dark mode works.
 
-### Styling
-- Dark glassmorphic design system defined in `src/index.css`
-- CSS custom properties (e.g., `var(--teal)`, `var(--bg-primary)`, `var(--border)`)
-- Responsive styles injected via `src/styles/responsive.js`
-- No CSS modules or Tailwind — all inline styles + global CSS classes
-
-### API Communication
-- Frontend HTTP client: `src/services/api.js` — exports `authAPI`, `reviewsAPI`, `analysesAPI`, `geminiAPI`, `businessesAPI`
-- All API calls go through the backend proxy (never direct to AI providers from frontend)
-- Auth: JWT token in cookie + Authorization header
+### Adding a New Page / Endpoint / AI Agent
+See patterns in App.jsx (lazy route), Sidebar links array, `backend/routes/*` + `server.js` mount, and `geminiService.js` agents. Register any new interactive element in `src/reticle-dev.js` capabilities so `/reticle` can drive it.
 
 ---
 
-## 10. Adding a New Feature
+## 10. Known Issues & Gotchas
 
-### Adding a New Page
-1. Create `src/pages/YourPage.jsx`
-2. Add lazy import in `src/App.jsx`: `const YourPage = lazy(() => import('./pages/YourPage'));`
-3. Add route in `AppRoutes`: `<Route path="/your-page" element={<PrivateRoute><AppShell><YourPage/></AppShell></PrivateRoute>}/>`
-4. Add nav link in `src/components/Layout/Sidebar.jsx` `links` array
-
-### Adding a New API Endpoint
-1. Create route in `backend/routes/yourroute.js`
-2. Import and mount in `backend/server.js`: `app.use('/api/your-route', yourRoutes)`
-3. Add frontend API client in `src/services/api.js`
-
-### Adding a New AI Agent
-1. Add backend endpoint in `backend/routes/gemini.js`
-2. Add frontend service function in `src/services/geminiService.js` (with `withFallback` wrapper)
-3. Add task model mapping in `src/services/unifiedAI.js` `TASK_MODELS`
-
-### Adding a New Database Table
-1. Add CREATE TABLE to `backend/db.js` (inline SQL)
-2. Add CRUD routes in `backend/routes/`
-3. Add frontend API client and context methods
+1. **SQLite `$n` binding**: keep params as `$1..$n` and let `db.js` bind by name. Plain-`?` conversion silently breaks rereferences (see §6).
+2. **`ai_analyses.review_id` is globally UNIQUE** — always scope analysis writes through the ownership-guarded endpoints; don't insert raw.
+3. **jspdf-autotable v5**: use standalone `autoTable(doc, opts)` (already done in exportService.js); `doc.autoTable()` no longer exists.
+4. **Better-sqlite3 coerces `undefined` binds to NULL** — partial-update `COALESCE($1, col)` pattern works.
+5. **HuggingFace free tier** is rate-limited; failures fall back to neutral sentiment sentinels gracefully.
+6. **AI responses are drafts** — the auto-responder queues for human approval; nothing is ever sent automatically.
+7. **Reset-token flow has no email delivery yet** — in dev the token is returned in the response for convenience; wire SMTP before production use.
+8. **Subscription tier is a demo toggle** (Settings → Upgrade to Pro persists it); no payment processor attached.
+9. **Reticle**: `.reticle.json` exists; after `npm run dev`, `/reticle` runs Test mode over registered testids/signals. Restart opencode once after MCP config changes.
 
 ---
 
-## 11. Known Issues & Gotchas
-
-1. **Backend uses SQLite, not PostgreSQL**: The `schema.sql` is PostgreSQL reference, but `db.js` creates SQLite tables inline. The `pool.query()` wrapper converts `$1` placeholders to `?` for SQLite.
-
-2. **Test failures in `.mimocode/`**: Some zod test files in `.mimocode/node_modules/` fail — these are third-party, not project tests.
-
-3. **Build chunk sizes**: The main bundle is ~700KB. Consider code splitting if performance is critical.
-
-4. **HuggingFace free tier**: Rate limited. The app handles this gracefully with fallback to neutral sentiment.
-
-5. **localStorage persistence**: Review data is synced to backend but also cached in localStorage keys: `v3_reviews`, `v3_analyses`, `v3_responses`, `v3_chatHistory`, `v3_draftQueue`, `v3_execBrief`.
-
-6. **No dark/light theme toggle**: The design is dark-only glassmorphic. Adding light mode requires changing all CSS custom properties.
-
-7. **AI responses are drafts**: The auto-responder queues responses for human approval — they are never sent automatically.
-
----
-
-## 12. File Quick Reference
+## 11. File Quick Reference
 
 | File | Purpose | When to Edit |
 |------|---------|-------------|
-| `src/App.jsx` | Routes, providers, layout | Adding pages, changing route structure |
-| `src/context/AuthContext.jsx` | Auth state, login/signup/logout | Changing auth flow, adding user fields |
-| `src/context/ReviewContext.jsx` | All review data + CRUD | Adding data types, changing stats logic |
-| `src/services/api.js` | HTTP client for all APIs | Adding API endpoints |
-| `src/services/geminiService.js` | AI agent orchestration | Changing AI behavior, adding agents |
-| `src/services/huggingface.js` | HuggingFace provider | Changing HuggingFace models |
-| `src/services/unifiedAI.js` | Multi-provider abstraction | Changing provider fallback logic |
-| `src/services/exportService.js` | PDF/CSV/Excel export | Changing export format/content |
-| `src/index.css` | Global styles + design system | Changing colors, spacing, typography |
-| `src/components/Layout/Sidebar.jsx` | Navigation | Adding/removing nav items |
-| `backend/server.js` | Express app setup | Adding middleware, routes |
-| `backend/db.js` | Database schema + connection | Adding tables, changing queries |
-| `backend/routes/auth.js` | Auth endpoints | Changing auth logic |
-| `backend/routes/gemini.js` | AI proxy endpoints | Changing AI behavior server-side |
-| `eslint.config.js` | Linting rules | Changing lint config |
+| `src/App.jsx` | Routes, providers, Toaster | Adding pages |
+| `src/index.css` | Design system + themes | Changing colors/tokens/components |
+| `src/context/AuthContext.jsx` | Auth state | Auth flow changes |
+| `src/context/ReviewContext.jsx` | All review data + stats | Data logic |
+| `src/services/api.js` | HTTP clients | New endpoints |
+| `src/services/geminiService.js` | AI agents + fallback | AI behavior |
+| `src/services/exportService.js` | PDF/Excel/CSV export | Export format |
+| `src/services/voiceService.js` | Speech I/O | Voice features |
+| `backend/db.js` | Schema + pool wrapper | Tables/queries |
+| `backend/server.js` | Middleware, rate limits, crons | Server config |
+| `backend/routes/*.js` | Endpoints | API changes |
+| `backend/services/geminiClient.js` | Shared Gemini calls | AI provider changes |
+| `backend/test/regressions.test.js` | Fixed-bug regression suite | Run after backend edits |
+| `AGENTS.md` | Ponytail rules — always follow | — |
+| `SKILL.md` | Reticle usage | — |
 
 ---
 
-## 13. Commands Cheat Sheet
+## 12. Commands Cheat Sheet
 
 ```bash
-# Frontend
-npm run dev              # Start Vite dev server (port 5173)
-npm run build            # Production build to dist/
-npm run preview          # Preview production build
-npm run test             # Run all tests
-npm run test:watch       # Run tests in watch mode
-npm run lint             # Run ESLint
+npm run dev               # Vite dev server (5173)
+npm run build             # Production build
+npm test                  # Frontend tests
+npm run lint              # ESLint
+npm run test:integration  # Backend node --test suite
 
 # Backend
-cd backend
-npm run dev              # Start with nodemon (auto-restart)
-npm start                # Start production
-npm run migrate          # Run database migration
-npm run seed             # Seed sample data
-npm run test:integration # Run integration tests (requires running server)
+cd backend && npm run dev # nodemon
+npm start                 # production
 ```
 
 ---
 
-## 14. Security Notes
+## 13. Security Notes
 
-- JWT tokens stored in httpOnly cookies (not accessible via JavaScript)
-- Passwords hashed with bcryptjs (12 rounds)
-- Rate limiting: 100 req/15min general, 20 req/15min auth, 30 req/hr AI
-- CORS configured for frontend URL only
-- Helmet.js for HTTP security headers
-- API keys never exposed to frontend (proxied through backend)
-- Environment variables in `backend/.env` (never committed)
+- JWT in httpOnly cookie AND Authorization header; bcryptjs (12 rounds)
+- Rate limits: 300 req/15min general (skips `/api/health`), 20/15min auth, 30/hr AI, 10/hr sync; `trust proxy` set for reverse-proxy deployments
+- CORS locked to FRONTEND_URL; Helmet headers
+- Sync API keys AES-encrypted at rest; webhook URLs masked in GET responses
+- Password-reset tokens never leave the server in production; login errors are generic (no account enumeration)
+- Cross-tenant protection: analyses upserts verify review ownership; briefings trigger scoped to caller's business; notifications require auth + membership resolution
 
 ---
 
-*This document was generated by analyzing the ReviewIQ codebase. Update it when making significant architectural changes.*
+*This document was regenerated after the security/bug-fix pass and UI overhaul. Update it when making significant architectural changes.*
