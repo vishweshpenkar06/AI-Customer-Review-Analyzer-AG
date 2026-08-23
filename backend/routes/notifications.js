@@ -41,7 +41,7 @@ router.get('/unread', authenticate, async (req, res) => {
       [businessId]
     );
     res.json({ count: rows[0]?.count || 0 });
-  } catch (err) {
+  } catch {
     res.json({ count: 0 });
   }
 });
@@ -52,7 +52,7 @@ router.put('/:id/read', authenticate, async (req, res) => {
     const businessId = await getBusinessId(req.userId);
     await pool.query('UPDATE notifications SET read = 1 WHERE id = $1 AND business_id = $2', [req.params.id, businessId]);
     res.json({ ok: true });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed' });
   }
 });
@@ -63,7 +63,7 @@ router.put('/read-all', authenticate, async (req, res) => {
     const businessId = await getBusinessId(req.userId);
     await pool.query('UPDATE notifications SET read = 1 WHERE business_id = $1 AND read = 0', [businessId]);
     res.json({ ok: true });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: 'Failed' });
   }
 });
