@@ -4,7 +4,7 @@
   "mcp": {
     "reticle": {
       "type": "local",
-      "command": ["npx", "@reticlehq/server", "mcp"]
+      "command": ["npx", "--yes", "@reticlehq/server", "mcp"]
     }
   }
 }
