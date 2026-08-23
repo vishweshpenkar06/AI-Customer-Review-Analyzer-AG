@@ -37,12 +37,14 @@ app.use(express.json({ limit: '10mb' }));
 // Request logging
 app.use(logger);
 
-// General rate limiting: 100 requests per 15 minutes
+// General rate limiting: 300 requests per 15 minutes
+// (a dashboard load fires ~8 API calls; 100 locked out normal navigation)
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: req => req.path === '/health',
   message: { error: 'Too many requests, please try again later' },
 });
 app.use('/api/', generalLimiter);
