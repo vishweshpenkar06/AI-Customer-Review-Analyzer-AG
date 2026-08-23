@@ -1,0 +1,15 @@
+node_modules
+backend/node_modules
+backend/*.db
+backend/*.db-wal
+backend/*.db-shm
+dist
+.git
+.mimocode
+.reticle
+.env
+.env.*
+build_error*.log
+build_error*.txt
+*.md
+!README.md

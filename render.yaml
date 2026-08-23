@@ -1,0 +1,18 @@
+# Render.com blueprint — deploy free: New → Blueprint → point at this repo
+# ponytail: free tier has no persistent disk — SQLite resets on redeploy unless you attach a disk (paid) or use a volume-backed host (Fly.io)
+services:
+  - type: web
+    name: reviewiq
+    runtime: docker
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false      # paste in dashboard — free key: aistudio.google.com/app/apikey
+      - key: HUGGINGFACE_API_KEY
+        sync: false      # optional fallback — free: hf.co/settings/tokens
+      - key: FRONTEND_URL
+        value: "*"       # same-origin serving makes CORS irrelevant; tighten if you split hosts

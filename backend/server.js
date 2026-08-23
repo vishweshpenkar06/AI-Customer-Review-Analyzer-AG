@@ -4,6 +4,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
 import { pool } from './db.js';
 import { logger, errorLogger } from './middleware/logger.js';
 import authRoutes from './routes/auth.js';
@@ -20,6 +22,7 @@ import { syncAll } from './services/reviewSync.js';
 import { runBriefings } from './services/briefingService.js';
 
 const app = express();
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Behind a reverse proxy req.ip would be the proxy's IP — every client would share
 // one rate-limit bucket and the whole site locks out after 100 requests
@@ -150,6 +153,19 @@ app.get('/api/health', (req, res) => {
     uptime: process.uptime(),
   });
 });
+
+// Single-container deployment: serve the built frontend if it exists.
+// One service hosts API + SPA — no CORS setup, one free-tier host covers both.
+import { existsSync } from 'fs';
+const DIST = join(__dirname, '..', 'dist');
+if (existsSync(DIST)) {
+  app.use(express.static(DIST));
+  // SPA fallback: any non-API GET renders the app
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(join(DIST, 'index.html'));
+  });
+}
 
 // Error logging middleware
 app.use(errorLogger);
