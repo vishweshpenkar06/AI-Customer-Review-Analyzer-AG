@@ -187,17 +187,22 @@ export const pool = {
   query: (sql, params = []) => {
     ensureTables();
     const db = getDb();
-    // Convert PostgreSQL-style $1, $2 placeholders to ? placeholders
-    const convertedSql = sql.replace(/\$(\d+)/g, () => '?');
+
+    // $1-style placeholders are natively valid SQLite NAMED parameters, so the SQL
+    // passes through untouched and we bind by number. This keeps rereferences
+    // ($n used twice in upserts/INSERT..SELECT) correct — plain ? conversion broke them.
+    const used = new Set([...sql.matchAll(/\$(\d+)/g)].map(m => m[1]));
+    const bind = {};
+    params.forEach((v, i) => { if (used.has(String(i + 1))) bind[String(i + 1)] = v; });
 
     // Check if it's a SELECT query or has RETURNING (need to get rows back)
-    const upperSql = convertedSql.trim().toUpperCase();
+    const upperSql = sql.trim().toUpperCase();
     const needsRows = upperSql.startsWith('SELECT') || upperSql.startsWith('WITH') || upperSql.includes('RETURNING');
     if (needsRows) {
-      const rows = db.prepare(convertedSql).all(...params);
+      const rows = db.prepare(sql).all(bind);
       return { rows, rowCount: rows.length };
     } else {
-      const result = db.prepare(convertedSql).run(...params);
+      const result = db.prepare(sql).run(bind);
       return { rows: [], rowCount: result.changes };
     }
   }
