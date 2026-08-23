@@ -48,6 +48,73 @@
 
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Legacy token aliases — older components reference these names.
+     Keep them pointing at the real palette so one rename can't break half the app. */
+  --bg-primary: var(--paper);
+  --bg-secondary: var(--paper-sunken);
+  --bg-surface: var(--paper-raised);
+  --bg-elevated: var(--paper-raised);
+  --bg-glass: rgba(255, 255, 255, 0.65);
+  --accent: var(--teal);
+  --accent-cyan: var(--sky);
+  --accent-indigo: #6366f1;
+  --accent-purple: #8b5cf6;
+  --border-light: var(--border);
+  --border-dim: var(--border);
+  --border-accent: rgba(13, 148, 136, 0.25);
+  --border-glow: transparent;
+  --gradient-accent: linear-gradient(135deg, var(--teal), var(--sky));
+  --success: var(--teal-dark);
+  --warning: var(--amber);
+  --danger: var(--rose);
+  --danger-bg: var(--rose-bg);
+  --info: var(--sky);
+  --text-primary: var(--text);
+  --text-muted: var(--ink-faint);
+  --transition: 0.15s var(--ease);
+  --transition-fast: 0.12s var(--ease);
+}
+
+/* Dark theme — ThemeContext sets data-theme on <html>; without this block the toggle did nothing */
+[data-theme='dark'] {
+  --ink: #e7e5e4;
+  --ink-soft: #d6d3d1;
+  --paper: #131318;
+  --paper-raised: #1b1b22;
+  --paper-sunken: #23232c;
+  --paper-dim: #2c2c37;
+
+  --teal: #2dd4bf;
+  --teal-dark: #5eead4;
+  --teal-light: #134e4a;
+  --teal-bg: rgba(45, 212, 191, 0.12);
+
+  --amber: #fbbf24;
+  --amber-light: #451a03;
+  --amber-bg: rgba(251, 191, 36, 0.12);
+
+  --rose: #fb7185;
+  --rose-light: #4c0519;
+  --rose-bg: rgba(251, 113, 133, 0.12);
+
+  --sky: #38bdf8;
+  --sky-light: #082f49;
+
+  --text: #f5f5f4;
+  --text-secondary: #d6d3d1;
+  --text-tertiary: #a8a29e;
+
+  --border: #32323d;
+  --border-strong: #45454f;
+
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.35);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.4);
+  --shadow-xl: 0 16px 48px rgba(0,0,0,0.5);
+
+  --bg-glass: rgba(27, 27, 34, 0.65);
+  --border-accent: rgba(45, 212, 191, 0.35);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }

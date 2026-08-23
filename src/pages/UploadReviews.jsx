@@ -15,6 +15,7 @@ export default function UploadReviews() {
   const navigate = useNavigate();
 
   const [text, setText] = useState('');
+  const [csvReviews, setCsvReviews] = useState(null);
   const [platform, setPlatform] = useState('Google');
   const [dragOver, setDragOver] = useState(false);
   const [csvHeaders, setCsvHeaders] = useState([]);
@@ -44,13 +45,15 @@ export default function UploadReviews() {
 
   const importCsv = () => {
     if (!csvMap.text) { toast.error('Please select the review text column.'); return; }
+    // ponytail: keep structured rows (rating/date/source) — joining into the textarea used to discard them
     const reviews = csvRows.map(row => ({
       rawText: row[csvMap.text] || '',
       starRating: csvMap.rating ? Number(row[csvMap.rating]) || null : null,
       reviewDate: csvMap.date ? row[csvMap.date] : null,
-      platformLabel: platform,
-      batchId: crypto.randomUUID(),
+      source: platform.toLowerCase(),
     })).filter(r => r.rawText.length > 5);
+    if (!reviews.length) { toast.error('No usable rows found with the selected columns.'); return; }
+    setCsvReviews(reviews);
     setText(reviews.map(r => r.rawText).join('\n\n'));
     setCsvModalOpen(false);
     toast.success(`${reviews.length} reviews imported from CSV!`);
@@ -79,22 +82,31 @@ export default function UploadReviews() {
     setAnalyzeProgress({ current: 0, total: lines.length });
 
     try {
-      const batchId = crypto.randomUUID();
-      const newReviews = addReviews(lines.map(rawText => ({ rawText, platformLabel: platform, batchId })));
+      // CSV imports carry rating/date/source; pasted text gets the selected platform
+      const toUpload = csvReviews ?? lines.map(rawText => ({ rawText, source: platform.toLowerCase() }));
 
+      // ponytail: await is load-bearing — addReviews returns a Promise, and the old
+      // sync usage made analyzeReviewBatch(Promise) skip analysis entirely
+      const newReviews = await addReviews(toUpload);
       const analyses = await analyzeReviewBatch(
         newReviews,
         user?.industry || 'General',
         (curr, total) => setAnalyzeProgress({ current: curr, total })
       );
 
-      analyses.forEach((analysis, i) => {
-        if (newReviews[i]) addAnalysis({ ...analysis, reviewId: newReviews[i].id });
-      });
+      for (let i = 0; i < analyses.length; i++) {
+        if (newReviews[i]) {
+          try {
+            await addAnalysis({ ...analyses[i], reviewId: newReviews[i].id });
+          } catch (e) {
+            console.warn('Analysis save failed for review', newReviews[i].id, e);
+          }
+        }
+      }
 
-
-
-      toast.success(`✅ ${lines.length} reviews analyzed successfully!`);
+      setCsvReviews(null);
+      setText('');
+      toast.success(`✅ ${newReviews.length} reviews analyzed successfully!`);
       navigate('/dashboard');
     } catch (err) {
       console.error(err);

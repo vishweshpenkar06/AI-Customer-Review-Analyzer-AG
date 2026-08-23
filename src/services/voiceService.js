@@ -8,10 +8,23 @@ class VoiceService {
     this.isListening = false;
     this.isSpeaking = false;
     this.onResult = null;
-    this.onStateChange = null;
+    // Multiple features (mic input, speaker output) share the singleton — a single
+    // callback slot meant whoever registered last silently broke the other
+    this.stateListeners = new Set();
     this.selectedVoice = null;
     this.rate = 1;
     this.pitch = 1;
+  }
+
+  onStateChange(fn) {
+    this.stateListeners.add(fn);
+    return () => this.stateListeners.delete(fn);
+  }
+
+  emitState(state, detail) {
+    this.stateListeners.forEach(fn => {
+      try { fn(state, detail); } catch { /* listener errors never break the service */ }
+    });
   }
 
   // Check browser support
@@ -56,17 +69,17 @@ class VoiceService {
     this.recognition.onerror = (event) => {
       console.warn('Speech recognition error:', event.error);
       this.isListening = false;
-      if (this.onStateChange) this.onStateChange('error', event.error);
+      this.emitState('error', event.error);
     };
 
     this.recognition.onend = () => {
       this.isListening = false;
-      if (this.onStateChange) this.onStateChange('stopped');
+      this.emitState('stopped');
     };
 
     this.recognition.onstart = () => {
       this.isListening = true;
-      if (this.onStateChange) this.onStateChange('listening');
+      this.emitState('listening');
     };
 
     return true;
@@ -127,17 +140,17 @@ class VoiceService {
 
     utterance.onstart = () => {
       this.isSpeaking = true;
-      if (this.onStateChange) this.onStateChange('speaking');
+      this.emitState('speaking');
     };
 
     utterance.onend = () => {
       this.isSpeaking = false;
-      if (this.onStateChange) this.onStateChange('idle');
+      this.emitState('idle');
     };
 
     utterance.onerror = () => {
       this.isSpeaking = false;
-      if (this.onStateChange) this.onStateChange('idle');
+      this.emitState('idle');
     };
 
     this.synthesis.speak(utterance);

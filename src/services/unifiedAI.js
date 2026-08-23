@@ -5,28 +5,10 @@ import { HuggingFaceProvider, FREE_MODELS, TASK_MODELS } from './huggingface';
 
 class UnifiedAI {
   constructor() {
-    this.providers = {};
-    this.activeProvider = null;
-  }
-
-  // Initialize with available API keys
-  init(config = {}) {
-    this.config = config;
-
-    // HuggingFace (free tier)
-    if (config.huggingfaceKey) {
-      this.providers.huggingface = new HuggingFaceProvider(config.huggingfaceKey);
-    }
-
-    // Set active provider
-    this.activeProvider = this.selectBestProvider();
-    return this.activeProvider;
-  }
-
-  selectBestProvider() {
-    // Priority: HuggingFace (free) > Gemini (if key available)
-    if (this.providers.huggingface) return 'huggingface';
-    return null;
+    // ponytail: HuggingFace is proxied server-side (no key/init needed) — the old
+    // init()-gated setup was never called, so every fallback call threw
+    this.providers = { huggingface: new HuggingFaceProvider() };
+    this.activeProvider = 'huggingface';
   }
 
   // Get model for specific task

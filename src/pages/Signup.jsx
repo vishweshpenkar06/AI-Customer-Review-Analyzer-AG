@@ -31,7 +31,7 @@ export default function Signup() {
   return (
     <div style={{
       minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: '#faf9f7', padding: '20px',
+      background: 'var(--paper-sunken)', padding: '20px',
     }}>
       <div style={{ width: '100%', maxWidth: '380px' }}>
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>

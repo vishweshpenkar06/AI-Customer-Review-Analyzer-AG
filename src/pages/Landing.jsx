@@ -38,7 +38,7 @@ const testimonials = [
 
 export default function Landing() {
   return (
-    <div style={{ minHeight: '100vh', background: '#faf9f7' }}>
+    <div style={{ minHeight: '100vh', background: 'var(--paper)' }}>
       {/* Nav */}
       <nav style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -159,7 +159,7 @@ export default function Landing() {
       </section>
 
       {/* Features */}
-      <section style={{ padding: '80px 40px', borderTop: '1px solid var(--border)', background: '#ffffff' }}>
+      <section style={{ padding: '80px 40px', borderTop: '1px solid var(--border)', background: 'var(--paper-raised)' }}>
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
           <h2 style={{ marginBottom: '10px' }}>Everything you need</h2>
           <p style={{ color: 'var(--text-tertiary)', fontSize: '0.95rem' }}>
@@ -215,7 +215,7 @@ export default function Landing() {
       </section>
 
       {/* Pricing */}
-      <section style={{ padding: '80px 40px', borderTop: '1px solid var(--border)', background: '#ffffff' }}>
+      <section style={{ padding: '80px 40px', borderTop: '1px solid var(--border)', background: 'var(--paper-raised)' }}>
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
           <h2 style={{ marginBottom: '10px' }}>Simple pricing</h2>
           <p style={{ color: 'var(--text-tertiary)' }}>Start free. Upgrade when you need to.</p>

@@ -137,7 +137,7 @@ export default function Header() {
         height: '64px', padding: '0 32px',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         borderBottom: '1px solid var(--border)',
-        background: '#ffffff',
+        background: 'var(--paper-raised)',
         position: 'sticky', top: 0, zIndex: 90,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>

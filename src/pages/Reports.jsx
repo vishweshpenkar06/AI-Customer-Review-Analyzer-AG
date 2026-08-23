@@ -20,7 +20,8 @@ export default function Reports() {
     const days = TIME_RANGES[selectedRange].days;
     if (days === Infinity) return reviews;
     const cutoff = Date.now() - days * 86400000;
-    return reviews.filter(r => r.createdAt >= cutoff);
+    // createdAt is a SQLite datetime string — comparing it to an epoch number filtered out everything
+    return reviews.filter(r => new Date(r.createdAt || r.reviewDate).getTime() >= cutoff);
   }, [reviews, selectedRange]);
 
   const filteredAnalyses = useMemo(() => {

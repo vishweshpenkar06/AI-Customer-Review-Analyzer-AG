@@ -652,10 +652,10 @@ export default function Settings() {
                         toast.error('Invalid backup file format.');
                         return;
                       }
-                      // ponytail: addReviews/addAnalysis go through the backend API.
-                      // Dedup is handled server-side by review_id UNIQUE constraint.
-                      const existingIds = new Set(reviews.map(r => r.id));
-                      const newReviews = backup.reviews.filter(r => !existingIds.has(r.id));
+                      // ponytail: backend assigns new IDs on insert, so dedupe by
+                      // content — ID-based filtering re-imported the same file twice
+                      const existingKeys = new Set(reviews.map(r => `${r.source}|${r.reviewDate}|${r.rawText}`));
+                      const newReviews = backup.reviews.filter(r => !existingKeys.has(`${r.source}|${r.reviewDate}|${r.rawText}`));
                       if (newReviews.length) {
                         await addReviews(newReviews);
                       }

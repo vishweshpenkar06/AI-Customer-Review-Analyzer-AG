@@ -103,6 +103,7 @@ export default function ReviewChat() {
   useEffect(() => {
     const supported = voiceService.isSupported();
     setVoiceSupported(supported);
+    let cleanupVoice;
 
     if (supported) {
       voiceService.initRecognition({
@@ -120,12 +121,15 @@ export default function ReviewChat() {
         }
       };
 
-      voiceService.onStateChange = (state) => {
+      // onStateChange is now a listener registry (mic + speaker both subscribe)
+      const unsubscribeMic = voiceService.onStateChange((state) => {
         setIsListening(state === 'listening');
         if (state === 'stopped' || state === 'error') {
           setInterimText('');
         }
-      };
+        if (state === 'speaking' || state === 'idle') setIsSpeaking(state === 'speaking');
+      });
+      cleanupVoice = unsubscribeMic;
     }
 
     // Load voices for TTS
@@ -138,6 +142,7 @@ export default function ReviewChat() {
     return () => {
       voiceService.stopListening();
       voiceService.stopSpeaking();
+      if (cleanupVoice) cleanupVoice();
     };
   }, []);
 
@@ -161,9 +166,6 @@ export default function ReviewChat() {
       voiceService.stopSpeaking();
       setIsSpeaking(false);
     } else {
-      voiceService.onStateChange = (state) => {
-        setIsSpeaking(state === 'speaking');
-      };
       voiceService.speak(text);
     }
   }, [isSpeaking]);

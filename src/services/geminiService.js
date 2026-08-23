@@ -8,14 +8,6 @@ import { unifiedAI, FREE_MODELS } from './unifiedAI';
 
 let huggingfaceAvailable = false;
 
-// --- Token Usage Tracking ---
-const USAGE_KEY = 'reviewiq_token_usage';
-const getUsage = () => {
-  try { return JSON.parse(localStorage.getItem(USAGE_KEY)) || { totalTokens: 0, calls: 0, lastCall: null }; }
-  catch { return { totalTokens: 0, calls: 0, lastCall: null }; }
-};
-export const getTokenUsage = () => getUsage();
-
 // API key management — ponytail: HuggingFace key is server-side only now
 export const hasApiKey = () => true;
 export const getStoredApiKey = () => '';

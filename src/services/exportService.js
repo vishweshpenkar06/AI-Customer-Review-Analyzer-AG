@@ -2,13 +2,15 @@
 // ponytail: all heavy libs lazy-loaded — nothing at top level
 
 let jsPDF = null;
+let autoTable = null;
 let XLSX = null;
 
 async function loadJsPDF() {
   if (!jsPDF) {
     const mod = await import('jspdf');
     jsPDF = mod.jsPDF || mod.default;
-    await import('jspdf-autotable');
+    // jspdf-autotable v5 removed autoTable(doc, ) — standalone function only
+    autoTable = (await import('jspdf-autotable')).autoTable;
   }
   return jsPDF;
 }
@@ -26,7 +28,8 @@ async function loadXLSX() {
 // -------------------------------------------------------
 
 export async function generatePDFReport(data) {
-  const { reviews, analyses, stats, businessName, generatedAt } = data;
+  const { reviews, analyses, stats, businessName } = data;
+  const generatedAt = data.generatedAt ?? Date.now(); // command-palette exports didn't pass this → "Invalid Date"
   const JsPDF = await loadJsPDF();
   const doc = new JsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -55,7 +58,7 @@ export async function generatePDFReport(data) {
     ['High Risk', String(stats?.highRiskCount || 0)],
   ];
 
-  doc.autoTable({
+  autoTable(doc, {
     startY: 60,
     head: [['Metric', 'Value']],
     body: summaryData,
@@ -71,7 +74,7 @@ export async function generatePDFReport(data) {
     doc.setFontSize(14);
     doc.text('Top Themes', 20, themeY);
 
-    doc.autoTable({
+    autoTable(doc, {
       startY: themeY + 5,
       head: [['Theme', 'Count']],
       body: stats.topThemes.map(t => [t.name, String(t.count)]),
@@ -99,7 +102,7 @@ export async function generatePDFReport(data) {
       ];
     });
 
-    doc.autoTable({
+    autoTable(doc, {
       startY: reviewsY + 5,
       head: ['#', 'Review', 'Rating', 'Sentiment', 'Score'],
       body: reviewRows,
@@ -209,19 +212,27 @@ export async function downloadExcel(data, filename = 'ReviewIQ_Data.xlsx') {
 // CSV Export (lightweight)
 // -------------------------------------------------------
 
+// Quote every field and neutralize formula prefixes — unquoted commas shifted
+// columns and "=cmd" payloads executed as formulas in Excel
+function csvField(value) {
+  const s = String(value ?? '');
+  const guarded = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${guarded.replace(/"/g, '""')}"`;
+}
+
 export function downloadCSV(reviews, analyses, filename = 'ReviewIQ_Reviews.csv') {
   const headers = ['Date', 'Review', 'Rating', 'Author', 'Sentiment', 'Score', 'Themes'];
   const rows = reviews.map(r => {
     const analysis = analyses.find(a => a.reviewId === r.id);
     return [
       r.reviewDate || '',
-      `"${(r.rawText || '').replace(/"/g, '""')}"`,
+      r.rawText || '',
       r.starRating || '',
       r.authorName || '',
       analysis?.sentimentLabel || '',
       analysis?.sentimentScore || '',
       (analysis?.themes || []).join('; '),
-    ];
+    ].map(csvField);
   });
 
   const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');

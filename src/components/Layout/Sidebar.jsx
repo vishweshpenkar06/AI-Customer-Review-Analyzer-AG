@@ -166,7 +166,7 @@ export default function Sidebar() {
         {/* Sidebar drawer */}
         <aside style={{
           position: 'fixed', top: 0, left: 0, bottom: 0,
-          width: '260px', background: '#ffffff',
+          width: '260px', background: 'var(--paper-raised)',
           borderRight: '1px solid var(--border)',
           zIndex: 300, display: 'flex', flexDirection: 'column',
           transform: mobileOpen ? 'translateX(0)' : 'translateX(-100%)',
@@ -196,7 +196,7 @@ export default function Sidebar() {
     <aside style={{
       width: '240px', flexShrink: 0,
       display: 'flex', flexDirection: 'column',
-      background: '#ffffff',
+      background: 'var(--paper-raised)',
       borderRight: '1px solid var(--border)',
       height: '100vh', position: 'sticky', top: 0,
     }}>
