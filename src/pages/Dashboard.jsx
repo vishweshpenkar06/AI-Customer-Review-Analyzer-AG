@@ -27,25 +27,34 @@ const CustomTooltip = ({ active, payload, label }) => {
 };
 
 // Quick action button
-function QuickAction({ icon, label, onClick, color = 'var(--bg-secondary)' }) {
+function QuickAction({ icon, label, onClick }) {
   return (
     <button
       onClick={onClick}
+      aria-label={label}
       style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px',
         padding: '16px', borderRadius: 'var(--radius-sm)',
-        border: '1px solid var(--border)', background: color,
-        cursor: 'pointer', transition: 'all 0.15s ease',
+        border: '1px solid var(--border)', background: 'var(--paper-raised)',
+        color: 'var(--teal)', cursor: 'pointer', transition: 'all 0.15s ease',
         minWidth: '80px',
       }}
-      onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--teal)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
-      onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none'; }}
+      onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--teal)'; e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow-md)'; }}
+      onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; }}
     >
-      <span style={{ fontSize: '1.5rem' }}>{icon}</span>
+      {icon}
       <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{label}</span>
     </button>
   );
 }
+
+const qaIcons = {
+  upload: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>,
+  chat: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>,
+  compose: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>,
+  trends: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
+  reports: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>,
+};
 
 // Stat card
 function StatCard({ label, value, color, suffix, trend }) {
@@ -128,11 +137,11 @@ export default function Dashboard() {
       
       {/* Quick Actions */}
       <div className="stagger-1" style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
-        <QuickAction icon="📤" label="Import" onClick={() => navigate('/upload')} />
-        <QuickAction icon="🤖" label="Ask AI" onClick={() => navigate('/chat')} />
-        <QuickAction icon="✍️" label="Compose" onClick={() => navigate('/generate')} />
-        <QuickAction icon="📊" label="Trends" onClick={() => navigate('/trends')} />
-        <QuickAction icon="📋" label="Reports" onClick={() => navigate('/reports')} />
+        <QuickAction icon={qaIcons.upload} label="Import" onClick={() => navigate('/upload')} />
+        <QuickAction icon={qaIcons.chat} label="Ask AI" onClick={() => navigate('/chat')} />
+        <QuickAction icon={qaIcons.compose} label="Compose" onClick={() => navigate('/generate')} />
+        <QuickAction icon={qaIcons.trends} label="Trends" onClick={() => navigate('/trends')} />
+        <QuickAction icon={qaIcons.reports} label="Reports" onClick={() => navigate('/reports')} />
       </div>
 
       <div className="bento-grid">
@@ -267,30 +276,27 @@ export default function Dashboard() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '200px', overflowY: 'auto' }}>
             {reviews.slice(-5).reverse().map((review, i) => {
               const analysis = analyses.find(a => a.reviewId === review.id);
+              const label = analysis?.sentimentLabel;
               return (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', borderRadius: '8px', background: 'var(--bg-secondary)' }}>
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', borderRadius: '8px', background: 'var(--paper-sunken)' }}>
                   <div style={{
-                    width: '32px', height: '32px', borderRadius: '8px',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    background: analysis?.sentimentLabel === 'positive' ? 'rgba(16,185,129,0.1)' :
-                               analysis?.sentimentLabel === 'negative' ? 'rgba(244,63,94,0.1)' : 'rgba(245,158,11,0.1)',
-                    fontSize: '0.9rem',
-                  }}>
-                    {analysis?.sentimentLabel === 'positive' ? '😊' : analysis?.sentimentLabel === 'negative' ? '😟' : '😐'}
-                  </div>
+                    width: '8px', height: '32px', borderRadius: '4px', flexShrink: 0,
+                    background: label === 'positive' ? 'var(--teal)' :
+                               label === 'negative' ? 'var(--rose)' : 'var(--amber)',
+                  }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '0.8rem', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {review.rawText?.substring(0, 50)}...
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                      {review.reviewDate} · {review.starRating}★
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)' }}>
+                      {review.reviewDate} · {review.starRating ? `${review.starRating}★` : '—'}
                     </div>
                   </div>
                 </div>
               );
             })}
             {reviews.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>
                 No reviews yet
               </div>
             )}
@@ -304,8 +310,8 @@ export default function Dashboard() {
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '200px', overflowY: 'auto' }}>
             {chatHistory.slice(-5).reverse().map((msg, i) => (
-              <div key={i} style={{ padding: '10px', borderRadius: '8px', background: msg.role === 'user' ? 'rgba(99,102,241,0.05)' : 'var(--bg-secondary)' }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: '4px', textTransform: 'uppercase' }}>
+              <div key={i} style={{ padding: '10px', borderRadius: '8px', background: msg.role === 'user' ? 'var(--teal-bg)' : 'var(--paper-sunken)' }}>
+                <div style={{ fontSize: '0.7rem', color: 'var(--text-tertiary)', marginBottom: '4px', textTransform: 'uppercase' }}>
                   {msg.role === 'user' ? 'You' : 'AI'}
                 </div>
                 <div style={{ fontSize: '0.8rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -314,7 +320,7 @@ export default function Dashboard() {
               </div>
             ))}
             {chatHistory.length === 0 && (
-              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+              <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>
                 No conversations yet. Try the Ask AI page!
               </div>
             )}
