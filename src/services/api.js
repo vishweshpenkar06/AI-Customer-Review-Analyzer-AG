@@ -58,6 +58,7 @@ export const geminiAPI = {
   draft: (data) => apiFetch('/gemini/draft', { method: 'POST', body: JSON.stringify(data) }),
   chat: (data) => apiFetch('/gemini/chat', { method: 'POST', body: JSON.stringify(data) }),
   custom: (data) => apiFetch('/gemini/custom', { method: 'POST', body: JSON.stringify(data) }),
+  recommendations: (stats, negativeReviews) => apiFetch('/gemini/recommendations', { method: 'POST', body: JSON.stringify({ stats, negativeReviews }) }),
   testKey: () => apiFetch('/gemini/test-key', { method: 'POST' }),
 };
 

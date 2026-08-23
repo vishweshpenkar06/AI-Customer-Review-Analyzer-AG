@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useReviews } from '../context/ReviewContext';
-import { generateExecutiveBriefing, hasApiKey } from '../services/geminiService';
+import { generateExecutiveBriefing, generateActionPlan, hasApiKey } from '../services/geminiService';
 import { EmptyState } from '../components/UI/EmptyState';
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
@@ -83,11 +84,13 @@ export default function Dashboard() {
   const navigate = useNavigate();
 
   const [loadingBrief, setLoadingBrief] = useState(false);
+  const [actionPlan, setActionPlan] = useState(null);
+  const [loadingPlan, setLoadingPlan] = useState(false);
   const stats = getStats();
   const heatmapData = getHeatmapData();
 
   // Calculate trends (compare last 7 days vs previous 7 days)
-  const now = Date.now(); // eslint-disable-line react-hooks/purity
+  const now = Date.now();  
   const getTrend = () => {
     if (!analyses.length) return 0;
     const week = 7 * 24 * 60 * 60 * 1000;
@@ -117,6 +120,18 @@ export default function Dashboard() {
         .finally(() => setLoadingBrief(false));
     }
   }, [stats]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const negativeReviews = reviews.filter(r => analyses.find(a => a.reviewId === r.id)?.sentimentLabel === 'negative');
+  const loadActionPlan = async () => {
+    setLoadingPlan(true);
+    try {
+      setActionPlan(await generateActionPlan(stats, negativeReviews));
+    } catch {
+      toast.error('Could not generate action plan.');
+    } finally {
+      setLoadingPlan(false);
+    }
+  };
 
   if (!reviews.length || !stats) {
     return (
@@ -221,6 +236,39 @@ export default function Dashboard() {
             })()}
             color="var(--accent)"
           />
+        </div>
+
+        {/* AI Action Plan */}
+        <div className="glass-panel hoverable" style={{ gridColumn: 'span 12', padding: '24px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '12px' }}>
+            <h3 style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)', fontWeight: 600 }}>
+              AI Action Plan {negativeReviews.length > 0 && `· ${negativeReviews.length} negative review${negativeReviews.length !== 1 ? 's' : ''}`}
+            </h3>
+            {!actionPlan && (
+              <button className="btn btn-secondary btn-sm" onClick={loadActionPlan} disabled={loadingPlan}>
+                {loadingPlan ? <><span className="spinner" style={{ width: '14px', height: '14px', borderWidth: '2px' }} /> Consulting…</> : 'Generate this week\u2019s fixes'}
+              </button>
+            )}
+          </div>
+          {loadingPlan && !actionPlan ? (
+            <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>Turning complaints into a to-do list…</p>
+          ) : actionPlan?.length ? (
+            <ol style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {actionPlan.map((r, i) => (
+                <li key={i} style={{ fontSize: '0.875rem', lineHeight: 1.5 }}>
+                  <span style={{ fontWeight: 600 }}>{r.title}</span>
+                  {' '}<span style={{ color: 'var(--text-secondary)' }}>— {r.detail}</span>
+                  {r.impact === 'high' && <span className="badge badge-danger" style={{ marginLeft: '8px', fontSize: '0.55rem' }}>High impact</span>}
+                </li>
+              ))}
+            </ol>
+          ) : actionPlan ? (
+            <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem' }}>No action items — feedback looks healthy.</p>
+          ) : (
+            <p style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>
+              Get 3–5 concrete fixes based on your negative reviews — takes one click.
+            </p>
+          )}
         </div>
 
         {/* Sentiment Chart */}

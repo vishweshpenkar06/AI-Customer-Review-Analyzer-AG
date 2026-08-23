@@ -126,6 +126,35 @@ router.post('/custom', authenticate, async (req, res) => {
   }
 });
 
+// Agent 6: Action Plan — prescriptive to-dos from negative feedback
+router.post('/recommendations', authenticate, async (req, res) => {
+  try {
+    const { stats, negativeReviews } = req.body;
+    if (!Array.isArray(negativeReviews)) {
+      return res.status(400).json({ error: 'negativeReviews array required' });
+    }
+
+    const prompt = `
+    You are a business improvement consultant. Based on these stats and negative customer reviews,
+    produce exactly 3-5 concrete, specific action items the owner should do this week.
+    Return STRICTLY a JSON object: { "recommendations": [{ "title": "...", "detail": "...", "impact": "high|medium|low" }] }
+    Titles under 8 words. Details under 25 words. Reference actual complaints, not generic advice.
+
+    Stats: ${stats?.total || 0} reviews, avg ${stats?.avgScore || 'N/A'}/100, top themes: ${stats?.topThemes?.map(t => t.name).join(', ') || 'none'}.
+
+    Negative reviews:
+    ${negativeReviews.slice(0, 15).map((r, i) => `${i + 1}. "${(r.rawText || r).substring(0, 200)}"`).join('\n')}
+    `;
+
+    const rawRes = await callGemini(prompt, 'You are an expert business consultant. Return JSON only.');
+    const parsed = cleanJSON(rawRes);
+    res.json({ recommendations: parsed.recommendations || [] });
+  } catch (err) {
+    console.error('Recommendations error:', err);
+    res.status(500).json({ error: 'Failed to generate recommendations' });
+  }
+});
+
 // Test API key
 router.post('/test-key', authenticate, async (req, res) => {
   try {

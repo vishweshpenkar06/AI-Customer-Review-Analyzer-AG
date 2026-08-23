@@ -142,6 +142,23 @@ export async function analyzeWithTemplate(reviewText, template, industry) {
   );
 }
 
+// AGENT 6: The Consultant (prescriptive action items from negative feedback)
+export async function generateActionPlan(stats, negativeReviews) {
+  try {
+    const { recommendations } = await geminiAPI.recommendations(stats, negativeReviews);
+    return recommendations;
+  } catch (err) {
+    console.warn('Action plan failed:', err.message);
+    // Offline heuristic fallback — still useful without any AI key
+    const themes = stats?.topThemes?.slice(0, 3).map(t => t.name) || [];
+    return themes.map(name => ({
+      title: `Address recurring "${name}" complaints`,
+      detail: `Multiple reviews mention ${name}. Audit this area and respond to affected customers.`,
+      impact: 'medium',
+    }));
+  }
+}
+
 // General Utilities
 export async function testApiKey() {
   // Test HuggingFace (proxied through backend)
