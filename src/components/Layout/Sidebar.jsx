@@ -49,13 +49,14 @@ export default function Sidebar() {
   const { user } = useAuth();
 
   const links = [
-    { to: '/dashboard', icon: icons.dashboard, label: 'Dashboard' },
+    { to: '/home',      icon: icons.dashboard, label: 'Home' },
     { to: '/causes',    icon: icons.cause,     label: 'Causes' },
     { to: '/explore',   icon: icons.database,  label: 'Reviews' },
-    { to: '/respond',   icon: icons.respond,   label: 'Replies' },
+    { to: '/replies',   icon: icons.respond,   label: 'Replies' },
   ];
 
   const bottomLinks = [
+    { to: '/dashboard', icon: icons.dashboard, label: 'Dashboard' },
     { to: '/chat',      icon: icons.chat,      label: 'Ask' },
     { to: '/generate',  icon: icons.compose,   label: 'Compose' },
     { to: '/analyze',   icon: icons.analyze,   label: 'Analysis' },

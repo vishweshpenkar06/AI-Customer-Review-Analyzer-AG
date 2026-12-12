@@ -19,10 +19,10 @@ const icons = {
 };
 
 const TABS = [
-  { to: '/dashboard', label: 'Home', icon: icons.home },
+  { to: '/home', label: 'Home', icon: icons.home },
   { to: '/causes', label: 'Causes', icon: icons.causes },
   { to: '/explore', label: 'Reviews', icon: icons.reviews },
-  { to: '/respond', label: 'Replies', icon: icons.replies },
+  { to: '/replies', label: 'Replies', icon: icons.replies },
 ];
 
 const MORE = [

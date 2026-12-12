@@ -19,7 +19,7 @@ export default function Login() {
         return;
       }
       toast.success('Welcome back!');
-      navigate('/dashboard');
+      navigate('/home');
     } catch {
       toast.error('Login failed. Please try again.');
     } finally {

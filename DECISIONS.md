@@ -63,3 +63,11 @@ One line per deviation from `docs/MASTERPLAN.md`, with the reason.
 - **Account safety:** `GET /auth/export` (no password hash) and `DELETE /auth/account` (password-confirmed, FK cascades) added with tests.
 - **CI:** added a dedicated Postgres job running the backend suite against a service container.
 - **Email/analytics/errors:** still env-gated and deferred to Sprints 4–5; no paid service was introduced.
+
+## Sprint 2 — product screens — 2026-11-17
+
+- **Home (`/home`)** added from the Cause Engine payload; Dashboard remains accessible during transition. Login/onboarding/upload now land on Home.
+- **Persistent replies:** server-side drafts with two variants (AI when keyed, calm templates otherwise), monthly quota of 20, saved list + status flow. The in-memory AutoResponder queue remains as a legacy surface.
+- **Reviews:** mood filter added (Happy/Mixed/Unhappy) alongside cause search.
+- **Ingestion:** sample CTA added to Upload; Settings remains the load/remove path.
+- **Navigation:** sidebar + bottom tabs now lead with Home/Causes/Reviews/Replies; Dashboard moved to “More”.

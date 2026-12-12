@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db.js';
+import { callGemini } from '../services/geminiClient.js';
+import { validateBody } from '../middleware/validate.js';
 import { authenticate } from './auth.js';
 import {
   PROMPT_VERSION, aggregateCauses, analyzeReviewBatch, generateFixes, headlineFor,
@@ -414,5 +416,148 @@ router.get('/businesses/:id/home', authenticate, async (req, res) => {
     res.status(500).json({ error: 'Failed to load home' });
   }
 });
+
+// --- Persistent replies ----------------------------------------------------
+// Drafts are stored server-side so they survive refreshes (unlike the old
+// in-memory AutoResponder queue). AI drafts when a key exists, calm templates
+// otherwise — never a blank screen.
+
+const FREE_MONTHLY_REPLIES = 20;
+
+function firstName(author) {
+  const first = String(author || '').trim().split(/\s+/)[0];
+  return first && !/^(a|an|the)$/i.test(first) ? first : null;
+}
+
+function replyTemplate(tone, review, businessName) {
+  const name = firstName(review.author_name);
+  const hey = name ? `${name}, thank you for telling us.` : 'Thank you for telling us.';
+  const negative = (review.star_rating || 5) <= 2;
+  if (tone === 'Short') {
+    return negative
+      ? `${hey} We are sorry about your experience and are fixing it now. Please contact us directly so we can help. — ${businessName}`
+      : `Thank you! We are glad you enjoyed it and hope to see you again. — ${businessName}`;
+  }
+  if (tone === 'Friendly') {
+    return negative
+      ? `${hey} We are really sorry things fell short. The team is looking into it today, and we would love the chance to make it right — please message us directly. — ${businessName}`
+      : `${hey} Your kind words made our day. We hope to welcome you back soon! — ${businessName}`;
+  }
+  if (tone === 'Apologetic') {
+    return negative
+      ? `${hey} We sincerely apologize — that is not the experience we want for anyone. We have raised this with the team and would like to hear more directly if you are willing. — ${businessName}`
+      : `Thank you so much — we are grateful for your kind words and will share them with the team. — ${businessName}`;
+  }
+  return negative
+    ? `${hey} We are sorry your visit did not meet expectations. We have reviewed what happened and are addressing it. Please contact us directly so we can help. — ${businessName}`
+    : `${hey} We appreciate your feedback and are glad you enjoyed your visit. We look forward to seeing you again. — ${businessName}`;
+}
+
+async function draftReplyVariants(review, businessName, tone) {
+  const primary = tone || 'Professional';
+  const tones = [...new Set([primary, primary === 'Professional' ? 'Friendly' : 'Professional'])].slice(0, 2);
+  const variants = [];
+  for (const t of tones) {
+    let text = null;
+    try {
+      const prompt = `Write a ${t} reply (under 90 words) to this customer review for ${businessName}. Reply in the review's language. Acknowledge the specific complaint with no excuses, no refund promises, and no mention of AI. For negative reviews, offer direct contact. Review: "${review.raw_text}"`;
+      text = (await callGemini(prompt, 'You are an expert customer success agent.'))?.trim() || null;
+    } catch { /* fall through to template */ }
+    variants.push({ tone: t, text: (text || replyTemplate(t, review, businessName)).slice(0, 600) });
+  }
+  return variants;
+}
+
+const replyDraftSchema = z.object({ tone: z.string().max(50).optional() });
+const replyPatchSchema = z.object({
+  responseText: z.string().max(2000).optional(),
+  status: z.enum(['draft', 'approved', 'sent']).optional(),
+});
+
+// POST /reviews/:id/replies — generate and store two variants
+router.post('/reviews/:id/replies', authenticate, validateBody(replyDraftSchema), async (req, res) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT r.*, b.name AS business_name, b.id AS business_id
+       FROM reviews r JOIN businesses b ON b.id = r.business_id
+       JOIN business_members bm ON bm.business_id = b.id
+       WHERE r.id = $1 AND bm.user_id = $2`,
+      [req.params.id, req.userId]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Review not found' });
+    const review = rows[0];
+
+    const { month, used } = await usageThisMonth(review.business_id);
+    if (used >= FREE_MONTHLY_REPLIES) {
+      return res.status(429).json({ error: 'Monthly reply limit reached.', code: 'quota_reached', limit: FREE_MONTHLY_REPLIES, used, month });
+    }
+
+    const variants = await draftReplyVariants(review, review.business_name, req.body?.tone);
+    const replies = [];
+    for (const variant of variants) {
+      const { rows: created } = await pool.query(
+        `INSERT INTO responses (review_id, business_id, response_text, tone, status)
+         VALUES ($1, $2, $3, $4, 'draft') RETURNING *`,
+        [review.id, review.business_id, variant.text, variant.tone]
+      );
+      replies.push(created[0]);
+    }
+
+    await pool.query(
+      `INSERT INTO usage (business_id, month, replies_drafted) VALUES ($1, $2, $3)
+       ON CONFLICT (business_id, month) DO UPDATE SET
+         replies_drafted = usage.replies_drafted + excluded.replies_drafted`,
+      [review.business_id, month, replies.length]
+    );
+    res.json({ replies });
+  } catch (err) {
+    console.error('Draft replies error:', err);
+    res.status(500).json({ error: 'Failed to draft replies' });
+  }
+});
+
+// GET /businesses/:id/replies — saved drafts with their review
+router.get('/businesses/:id/replies', authenticate, async (req, res) => {
+  try {
+    const business = await businessFor(req.userId, req.params.id);
+    if (!business) return res.status(403).json({ error: 'Not a member of this business' });
+
+    const { rows } = await pool.query(
+      `SELECT resp.*, r.raw_text, r.star_rating, r.author_name, r.source, r.review_date
+       FROM responses resp JOIN reviews r ON r.id = resp.review_id
+       WHERE resp.business_id = $1
+       ORDER BY resp.created_at DESC LIMIT 100`,
+      [business.id]
+    );
+    res.json({ replies: rows });
+  } catch {
+    res.status(500).json({ error: 'Failed to load replies' });
+  }
+});
+
+// PATCH /replies/:id — edit text and/or status (draft | approved | sent)
+router.patch('/replies/:id', authenticate, validateBody(replyPatchSchema), async (req, res) => {
+  try {
+    const { rows: existing } = await pool.query(
+      `SELECT resp.id FROM responses resp
+       JOIN business_members bm ON bm.business_id = resp.business_id
+       WHERE resp.id = $1 AND bm.user_id = $2`,
+      [req.params.id, req.userId]
+    );
+    if (!existing.length) return res.status(404).json({ error: 'Reply not found' });
+
+    const { rows } = await pool.query(
+      `UPDATE responses SET
+         response_text = COALESCE($1, response_text),
+         status = COALESCE($2, status)
+       WHERE id = $3 RETURNING *`,
+      [req.body?.responseText, req.body?.status, req.params.id]
+    );
+    res.json({ reply: rows[0] });
+  } catch {
+    res.status(500).json({ error: 'Failed to update reply' });
+  }
+});
+
 
 export default router;

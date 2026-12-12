@@ -5,6 +5,7 @@ import { useReviews } from '../context/ReviewContext';
 import { analyzeReviewBatch, hasApiKey } from '../services/geminiService';
 import toast from 'react-hot-toast';
 import Papa from 'papaparse';
+import { businessesAPI } from '../services/api';
 import { Modal } from '../components/UI/Modal';
 
 const PLATFORMS = ['Google', 'Yelp', 'Amazon', 'TripAdvisor', 'Trustpilot', 'Facebook', 'Other'];
@@ -107,7 +108,7 @@ export default function UploadReviews() {
       setCsvReviews(null);
       setText('');
       toast.success(`✅ ${newReviews.length} reviews analyzed successfully!`);
-      navigate('/dashboard');
+      navigate('/home');
     } catch (err) {
       console.error(err);
       if (err.message === 'NO_API_KEY') {
@@ -123,13 +124,28 @@ export default function UploadReviews() {
     }
   };
 
+  const loadSample = async () => {
+    try {
+      const bizId = user?.business_id || (await businessesAPI.list()).businesses?.[0]?.id;
+      if (!bizId) { toast.error('No business found. Create one first.'); return; }
+      const result = await businessesAPI.loadSample(bizId);
+      toast.success(result.added ? `${result.added} sample reviews loaded.` : 'Sample reviews already loaded.');
+      setTimeout(() => window.location.reload(), 600);
+    } catch (err) {
+      toast.error(err.message || 'Failed to load sample reviews');
+    }
+  };
+
   const count = parseLines(text).length;
 
   return (
     <div className="page-content" style={{ maxWidth: '800px' }}>
       <div className="page-header">
-        <h1>Add reviews</h1>
-        <p>Paste them, import a CSV, or load the sample set from Settings — we will find the causes.</p>
+        <div>
+          <h1>Add reviews</h1>
+          <p>Paste them, import a CSV, or try the sample set — we will find the causes.</p>
+        </div>
+        <button type="button" className="btn btn-secondary" onClick={loadSample}>Load sample reviews</button>
       </div>
 
       {/* Platform selector */}

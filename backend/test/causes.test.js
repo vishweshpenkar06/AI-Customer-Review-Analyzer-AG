@@ -131,4 +131,23 @@ describe('Cause engine flow', () => {
     assert.equal(causes.data.pendingReviews, 0);
     assert.ok(causes.data.causes.some(c => c.aspect === 'noise'));
   });
+
+  it('persists reply drafts and tracks status', async () => {
+    const reviews = await api('GET', '/api/reviews');
+    const negative = reviews.data.reviews.find(r => r.starRating && r.starRating <= 2);
+    assert.ok(negative, 'expected a low-rated sample review');
+
+    const drafted = await api('POST', `/api/reviews/${negative.id}/replies`, { tone: 'Professional' });
+    assert.equal(drafted.status, 200);
+    assert.equal(drafted.data.replies.length, 2);
+    assert.ok(drafted.data.replies[0].response_text.length > 10);
+
+    const list = await api('GET', `/api/businesses/${businessId}/replies`);
+    assert.ok(list.data.replies.some(r => r.review_id === negative.id));
+
+    const first = drafted.data.replies[0];
+    const patched = await api('PATCH', `/api/replies/${first.id}`, { status: 'sent' });
+    assert.equal(patched.status, 200);
+    assert.equal(patched.data.reply.status, 'sent');
+  });
 });

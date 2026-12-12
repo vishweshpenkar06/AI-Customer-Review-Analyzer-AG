@@ -19,6 +19,8 @@ const ForgotPassword    = lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword     = lazy(() => import('./pages/ResetPassword'));
 const Onboarding        = lazy(() => import('./pages/Onboarding'));
 const Dashboard         = lazy(() => import('./pages/Dashboard'));
+const Home              = lazy(() => import('./pages/Home'));
+const Replies           = lazy(() => import('./pages/Replies'));
 const Causes            = lazy(() => import('./pages/Causes'));
 const UploadReviews     = lazy(() => import('./pages/UploadReviews'));
 const ReviewExplorer    = lazy(() => import('./pages/ReviewExplorer'));
@@ -74,7 +76,7 @@ function PrivateRoute({ children }) {
 // Redirect logged-in users away from auth pages; new accounts go finish onboarding
 function PublicOnlyRoute({ children }) {
   const { user } = useAuth();
-  return user ? <Navigate to={user.onboardingComplete ? '/dashboard' : '/onboarding'} replace/> : children;
+  return user ? <Navigate to={user.onboardingComplete ? '/home' : '/onboarding'} replace/> : children;
 }
 
 function AppRoutes() {
@@ -90,7 +92,9 @@ function AppRoutes() {
         <Route path="/onboarding" element={<PrivateRoute><Onboarding/></PrivateRoute>}/>
 
         {/* Protected App */}
+        <Route path="/home"      element={<PrivateRoute><AppShell><Home/></AppShell></PrivateRoute>}/>
         <Route path="/dashboard" element={<PrivateRoute><AppShell><Dashboard/></AppShell></PrivateRoute>}/>
+        <Route path="/replies"   element={<PrivateRoute><AppShell><Replies/></AppShell></PrivateRoute>}/>
         <Route path="/causes"    element={<PrivateRoute><AppShell><Causes/></AppShell></PrivateRoute>}/>
         <Route path="/upload"    element={<PrivateRoute><AppShell><UploadReviews/></AppShell></PrivateRoute>}/>
         <Route path="/explore"   element={<PrivateRoute><AppShell><ReviewExplorer/></AppShell></PrivateRoute>}/>

@@ -120,6 +120,8 @@ export default function Header() {
   const getPageTitle = () => {
     const titles = {
       '/dashboard': 'Dashboard',
+      '/home': 'Home',
+      '/replies': 'Replies',
       '/causes': 'Causes',
       '/explore': 'Reviews',
       '/chat': 'Ask',

@@ -9,6 +9,7 @@ export default function ReviewExplorer() {
   const { reviews, analyses } = useReviews();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterTheme, setFilterTheme] = useState('ALL');
+  const [filterMood, setFilterMood] = useState('ALL');
   const debouncedSearch = useDebounce(searchTerm, 300);
   
   // Advanced fast Entity Extraction mapping
@@ -29,9 +30,10 @@ export default function ReviewExplorer() {
     return enrichedReviews.filter(r => {
       const matchesSearch = r.rawText.toLowerCase().includes(debouncedSearch.toLowerCase());
       const matchesTheme = filterTheme === 'ALL' || (r.analysis?.themes || []).includes(filterTheme);
-      return matchesSearch && matchesTheme;
+      const matchesMood = filterMood === 'ALL' || r.analysis?.sentimentLabel === filterMood;
+      return matchesSearch && matchesTheme && matchesMood;
     });
-  }, [enrichedReviews, debouncedSearch, filterTheme]);
+  }, [enrichedReviews, debouncedSearch, filterTheme, filterMood]);
 
   return (
     <div className="page-container" style={{ padding: '0 60px 60px' }}>
@@ -41,7 +43,7 @@ export default function ReviewExplorer() {
           Every review, in one place
         </h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          Search the exact words customers used. Filter by what they mention.
+          Search the exact words customers used. Filter by mood or cause.
         </p>
       </div>
 
@@ -54,11 +56,24 @@ export default function ReviewExplorer() {
             onChange={e => setSearchTerm(e.target.value)}
             style={{ flex: 1, minWidth: 0 }}
           />
-          <select 
-            className="form-input" 
-            value={filterTheme} 
+          <select
+            className="form-input"
+            value={filterMood}
+            onChange={e => setFilterMood(e.target.value)}
+            style={{ width: '170px' }}
+            aria-label="Filter by mood"
+          >
+            <option value="ALL">Any mood</option>
+            <option value="negative">Unhappy</option>
+            <option value="neutral">Mixed</option>
+            <option value="positive">Happy</option>
+          </select>
+          <select
+            className="form-input"
+            value={filterTheme}
             onChange={e => setFilterTheme(e.target.value)}
-            style={{ width: '240px' }}
+            style={{ width: '200px' }}
+            aria-label="Filter by cause"
           >
             <option value="ALL">All causes</option>
             {allThemes.map(t => <option key={t} value={t}>{t}</option>)}

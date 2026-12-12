@@ -106,6 +106,13 @@ export const causesAPI = {
   fixImpact: (businessId, fixId) => apiFetch(`/businesses/${businessId}/fixes/${fixId}/impact`),
 };
 
+// Persistent reply drafts
+export const repliesAPI = {
+  draft: (reviewId, tone) => apiFetch(`/reviews/${reviewId}/replies`, { method: 'POST', body: JSON.stringify({ tone }) }),
+  list: (businessId) => apiFetch(`/businesses/${businessId}/replies`),
+  update: (replyId, data) => apiFetch(`/replies/${replyId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+};
+
 // Sync API (review auto-pull from Google/Yelp)
 export const syncAPI = {
   getConfig: () => apiFetch('/sync/config'),

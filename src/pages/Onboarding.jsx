@@ -114,7 +114,7 @@ export default function Onboarding() {
     }
   };
 
-  const finish = () => navigate('/dashboard');
+  const finish = () => navigate('/home');
 
   return (
     <div style={{
