@@ -11,7 +11,7 @@ export default function Signup() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (form.password.length < 6) { toast.error('Password must be at least 6 characters.'); return; }
+    if (form.password.length < 8) { toast.error('Password must be at least 8 characters.'); return; }
     setLoading(true);
     try {
       const result = await signup(form);
@@ -29,15 +29,12 @@ export default function Signup() {
   };
 
   return (
-    <div style={{
-      minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: 'var(--paper-sunken)', padding: '20px',
-    }}>
+    <div className="auth-page">
       <div style={{ width: '100%', maxWidth: '380px' }}>
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
           <div style={{
             width: '40px', height: '40px', borderRadius: '10px',
-            background: 'var(--teal)', margin: '0 auto 14px',
+            background: 'var(--gradient-accent)', margin: '0 auto 14px',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontWeight: 700, fontSize: '0.85rem', color: 'white',
           }}>RQ</div>
@@ -45,7 +42,7 @@ export default function Signup() {
           <p style={{ color: 'var(--text-tertiary)', fontSize: '0.875rem' }}>No credit card required. 50 reviews free every month.</p>
         </div>
 
-        <div className="card" style={{ padding: '28px' }}>
+        <div className="auth-card">
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div className="form-group">
               <label className="form-label">Business name</label>
@@ -59,18 +56,13 @@ export default function Signup() {
             </div>
             <div className="form-group">
               <label className="form-label">Password</label>
-              <input id="signup-password" type="password" className="form-input" placeholder="Min. 6 characters"
+              <input id="signup-password" type="password" className="form-input" placeholder="Min. 8 characters"
                 value={form.password} onChange={e => setForm({...form, password: e.target.value})} required/>
             </div>
             <button type="submit" data-testid="signup-submit" className="btn btn-primary" style={{ marginTop: '4px' }} disabled={loading}>
               {loading ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Creating account...</> : 'Create free account'}
             </button>
           </form>
-
-          <div className="divider-text" style={{ margin: '18px 0' }}>or</div>
-          <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => toast('Google sign-in coming soon', { icon: 'Info' })}>
-            Continue with Google
-          </button>
         </div>
 
         <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.85rem', color: 'var(--text-tertiary)' }}>

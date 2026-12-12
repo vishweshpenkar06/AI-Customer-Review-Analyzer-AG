@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useReviews } from '../context/ReviewContext';
+import { downloadCSV } from '../services/exportService';
 import toast from 'react-hot-toast';
 
 const TIME_RANGES = [
@@ -49,11 +50,14 @@ export default function Reports() {
       toast.error('No data available for the selected time range.');
       return;
     }
+    if (!stats) {
+      toast.error('No analyzed reviews in this range yet.');
+      return;
+    }
 
     setIsGenerating(true);
     try {
       const { jsPDF } = await import('jspdf');
-      await import('jspdf-autotable');
       const doc = new jsPDF();
         const s = stats;
 
@@ -170,29 +174,12 @@ export default function Reports() {
       return;
     }
 
-    const headers = ['Date', 'Platform', 'Rating', 'Review Text', 'Sentiment', 'Score', 'Themes', 'Emotions'];
-    const rows = filteredReviews.map(r => {
-      const a = analyses.find(x => x.reviewId === r.id);
-      return [
-        r.reviewDate || '',
-        r.platformLabel || '',
-        r.starRating || '',
-        `"${(r.rawText || '').replace(/"/g, '""')}"`,
-        a?.sentimentLabel || '',
-        a?.sentimentScore || '',
-        `"${(a?.themes || []).join(', ')}"`,
-        `"${(a?.emotions || []).join(', ')}"`,
-      ].join(',');
-    });
-
-    const csv = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ReviewIQ_Export_${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    // Shared exporter quotes fields and neutralizes Excel formula injection.
+    downloadCSV(
+      filteredReviews,
+      filteredAnalyses,
+      `ReviewIQ_Export_${new Date().toISOString().split('T')[0]}.csv`
+    );
     toast.success('CSV exported successfully!');
   };
 

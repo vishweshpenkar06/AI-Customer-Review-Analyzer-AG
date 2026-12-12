@@ -28,15 +28,12 @@ export default function Login() {
   };
 
   return (
-    <div style={{
-      minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: 'var(--paper-sunken)', padding: '20px',
-    }}>
+    <div className="auth-page">
       <div style={{ width: '100%', maxWidth: '380px' }}>
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
           <div style={{
             width: '40px', height: '40px', borderRadius: '10px',
-            background: 'var(--teal)', margin: '0 auto 14px',
+            background: 'var(--gradient-accent)', margin: '0 auto 14px',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontWeight: 700, fontSize: '0.85rem', color: 'white',
           }}>RQ</div>
@@ -44,7 +41,7 @@ export default function Login() {
           <p style={{ color: 'var(--text-tertiary)', fontSize: '0.875rem' }}>Sign in to your ReviewIQ account</p>
         </div>
 
-        <div className="card" style={{ padding: '28px' }}>
+        <div className="auth-card">
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div className="form-group">
               <label className="form-label">Email address</label>
@@ -63,12 +60,6 @@ export default function Login() {
               {loading ? <><span className="spinner" style={{width:'14px',height:'14px',borderWidth:'2px'}}/> Signing in...</> : 'Sign in'}
             </button>
           </form>
-
-          <div className="divider-text" style={{ margin: '18px 0' }}>or</div>
-
-          <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => toast('Google sign-in coming soon', { icon: 'Info' })}>
-            Continue with Google
-          </button>
         </div>
 
         <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.85rem', color: 'var(--text-tertiary)' }}>

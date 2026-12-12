@@ -1,7 +1,7 @@
 // HuggingFace Inference Provider - proxied through backend to keep API key server-side
 // Models: DeepSeek-R1, Llama-3.1, Mistral, Phi-3, Qwen2.5
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 export class HuggingFaceProvider {
   // ponytail: apiKey param kept for interface compat but ignored — key lives on server

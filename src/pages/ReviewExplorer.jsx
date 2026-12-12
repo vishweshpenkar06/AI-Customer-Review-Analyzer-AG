@@ -19,10 +19,10 @@ export default function ReviewExplorer() {
   }, [analyses]);
 
   const enrichedReviews = useMemo(() => {
-    return reviews.map(r => {
-      const analysis = analyses.find(a => a.reviewId === r.id);
-      return { ...r, analysis };
-    }).sort((a,b) => b.createdAt - a.createdAt);
+    const analysisByReview = new Map(analyses.map(a => [a.reviewId, a]));
+    return reviews.map(r => ({ ...r, analysis: analysisByReview.get(r.id) }))
+      // createdAt is a SQLite datetime string — subtracting strings produced NaN
+      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   }, [reviews, analyses]);
 
   const filtered = useMemo(() => {
@@ -38,10 +38,10 @@ export default function ReviewExplorer() {
       
       <div className="stagger-1" style={{ marginBottom: '32px' }}>
         <h2 style={{ fontSize: '1.2rem', color: 'var(--accent-indigo)', letterSpacing: '2px', textTransform: 'uppercase' }}>
-          Entity Extraction & Database
+          Every review, in one place
         </h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          Deep-filter through raw data unified with AI metadata and entity tagging.
+          Search the exact words customers used. Filter by what they mention.
         </p>
       </div>
 
@@ -49,7 +49,7 @@ export default function ReviewExplorer() {
         <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
           <input
             type="text" className="form-input"
-            placeholder="Search raw verbatim..."
+            placeholder="Search reviews…"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             style={{ flex: 1, minWidth: 0 }}
@@ -58,9 +58,9 @@ export default function ReviewExplorer() {
             className="form-input" 
             value={filterTheme} 
             onChange={e => setFilterTheme(e.target.value)}
-            style={{ width: '240px', background: 'rgba(0,0,0,0.6)' }}
+            style={{ width: '240px' }}
           >
-            <option value="ALL">All Extracted Entities</option>
+            <option value="ALL">All causes</option>
             {allThemes.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
         </div>
@@ -72,30 +72,30 @@ export default function ReviewExplorer() {
             title="No matching reviews"
             description={searchTerm || filterTheme !== 'ALL'
               ? 'Try adjusting your search or filter criteria.'
-              : 'Import reviews to explore them with AI-powered entity extraction.'}
+              : 'Import reviews to search what customers actually said.'}
           />
         ) : (
           filtered.map(r => (
             <div key={r.id} className="glass-panel hoverable" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{r.reviewDate} • {r.platformLabel}</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{r.reviewDate} • {r.source}</span>
                 {r.analysis && <SentimentBadge score={r.analysis.sentimentScore} label={r.analysis.sentimentLabel} />}
               </div>
               
-              <div style={{ fontSize: '0.95rem', color: 'white', lineHeight: 1.5, marginBottom: '20px', flex: 1 }}>
+              <div style={{ fontSize: '0.95rem', color: 'var(--text)', lineHeight: 1.5, marginBottom: '20px', flex: 1 }}>
                 "{r.rawText}"
               </div>
 
               {r.analysis && (
-                <div style={{ padding: '16px', background: 'rgba(0,0,0,0.4)', borderRadius: '12px', border: '1px solid var(--border-light)' }}>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--accent-cyan)', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '1px' }}>
-                    AI Entity Extraction
+                <div style={{ padding: '16px', background: 'var(--paper-sunken)', borderRadius: '12px', border: '1px solid var(--border)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--brand)', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '1px' }}>
+                    Mentions
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
                     {(r.analysis.themes || []).map(t => <ThemeChip key={t} label={t} />)}
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--accent-purple)', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '1px' }}>
-                    Emotional Velocity
+                  <div style={{ fontSize: '0.7rem', color: 'var(--terracotta)', textTransform: 'uppercase', marginBottom: '8px', letterSpacing: '1px' }}>
+                    Feelings
                   </div>
                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                     {(r.analysis.emotions || []).map(e => <span className="badge badge-ghost" key={e}>{e}</span>)}

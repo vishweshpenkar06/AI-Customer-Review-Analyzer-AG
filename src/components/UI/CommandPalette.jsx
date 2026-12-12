@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 
 const NAV_ITEMS = [
   { icon: '📊', label: 'Dashboard', path: '/dashboard', keywords: ['home', 'overview', 'main', 'stats'], shortcut: 'G D' },
+  { icon: '⚠️', label: 'Causes', path: '/causes', keywords: ['why', 'causes', 'problems', 'fixes', 'impact'], shortcut: 'G Q' },
   { icon: '📋', label: 'Reviews', path: '/explore', keywords: ['reviews', 'browse', 'search', 'filter'], shortcut: 'G R' },
   { icon: '🤖', label: 'Ask AI', path: '/chat', keywords: ['chat', 'query', 'ask', 'oracle', 'ai'], shortcut: 'G A' },
   { icon: '💬', label: 'Responses', path: '/respond', keywords: ['draft', 'queue', 'approve', 'auto'], shortcut: 'G S' },

@@ -22,7 +22,7 @@ export function getActiveProvider() {
 }
 
 // Try backend first, fallback to HuggingFace
-async function withFallback(task, backendCall, fallbackCall) {
+async function withFallback(backendCall, fallbackCall) {
   try {
     return await backendCall();
   } catch (backendError) {
@@ -48,7 +48,6 @@ export async function analyzeReviewBatch(reviews, industry, onProgress) {
 
     try {
       const { analyses } = await withFallback(
-        'sentiment',
         () => geminiAPI.analyze(chunk.map(r => ({ rawText: r.rawText })), industry),
         () => unifiedAI.chat('sentiment', [{
           role: 'user',
@@ -73,7 +72,6 @@ export async function analyzeReviewBatch(reviews, industry, onProgress) {
 // AGENT 2: The Executive Recon (Daily Briefings)
 export async function generateExecutiveBriefing(stats, reviewsData) {
   return withFallback(
-    'briefing',
     async () => {
       const { briefing } = await geminiAPI.briefing(stats, reviewsData.slice(0, 5).map(r => r.rawText || r));
       return briefing;
@@ -88,7 +86,6 @@ export async function generateExecutiveBriefing(stats, reviewsData) {
 // AGENT 3: The Drafter (Auto-Responder Queue)
 export async function generateResponseDraft(reviewText, tone = 'Professional', businessName, industry) {
   return withFallback(
-    'drafting',
     async () => {
       const { draft } = await geminiAPI.draft({ reviewText, tone, businessName, industry });
       return draft;
@@ -103,7 +100,6 @@ export async function generateResponseDraft(reviewText, tone = 'Professional', b
 // AGENT 4: The Database Oracle (RAG Chat)
 export async function chatWithDatabase(query, reviews, chatHistory) {
   return withFallback(
-    'chat',
     async () => {
       const { response } = await geminiAPI.chat({
         query,
@@ -126,7 +122,6 @@ export async function chatWithDatabase(query, reviews, chatHistory) {
 // AGENT 5: Custom Analysis Templates
 export async function analyzeWithTemplate(reviewText, template, industry) {
   return withFallback(
-    'custom',
     async () => {
       const { result } = await geminiAPI.custom({ reviewText, template, industry });
       return result;

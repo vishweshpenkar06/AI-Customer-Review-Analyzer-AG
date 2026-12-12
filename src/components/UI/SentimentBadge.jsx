@@ -1,8 +1,8 @@
 export const SentimentBadge = ({ label, size = 'sm' }) => {
   const map = {
-    positive: { cls: 'badge-positive', text: 'Positive' },
-    neutral:  { cls: 'badge-neutral',  text: 'Neutral'  },
-    negative: { cls: 'badge-negative', text: 'Negative' },
+    positive: { cls: 'badge-positive', text: 'Happy' },
+    neutral:  { cls: 'badge-neutral',  text: 'Mixed'  },
+    negative: { cls: 'badge-negative', text: 'Unhappy' },
   };
   const info = map[label?.toLowerCase()] || map.neutral;
   return (

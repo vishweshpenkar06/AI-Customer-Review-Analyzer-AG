@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useReviews } from '../context/ReviewContext';
+import { useAuth } from '../context/AuthContext';
 import { generateExecutiveBriefing, generateActionPlan, hasApiKey } from '../services/geminiService';
 import { EmptyState } from '../components/UI/EmptyState';
 import {
@@ -55,6 +56,7 @@ const qaIcons = {
   compose: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>,
   trends: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
   reports: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>,
+  causes: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
 };
 
 // Stat card
@@ -80,6 +82,7 @@ function StatCard({ label, value, color, suffix, trend }) {
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const { reviews, analyses, responses, chatHistory, getStats, getHeatmapData, executiveBriefing, setExecutiveBriefing } = useReviews();
   const navigate = useNavigate();
 
@@ -90,16 +93,17 @@ export default function Dashboard() {
   const heatmapData = getHeatmapData();
 
   // Calculate trends (compare last 7 days vs previous 7 days)
-  const now = Date.now();  
+  const now = Date.now();
   const getTrend = () => {
     if (!analyses.length) return 0;
     const week = 7 * 24 * 60 * 60 * 1000;
+    const reviewById = new Map(reviews.map(r => [r.id, r]));
     const recent = analyses.filter(a => {
-      const review = reviews.find(r => r.id === a.reviewId);
+      const review = reviewById.get(a.reviewId);
       return review && (now - new Date(review.reviewDate).getTime()) < week;
     });
     const previous = analyses.filter(a => {
-      const review = reviews.find(r => r.id === a.reviewId);
+      const review = reviewById.get(a.reviewId);
       if (!review) return false;
       const age = now - new Date(review.reviewDate).getTime();
       return age >= week && age < week * 2;
@@ -119,9 +123,12 @@ export default function Dashboard() {
         .catch(console.error)
         .finally(() => setLoadingBrief(false));
     }
-  }, [stats]); // eslint-disable-line react-hooks/exhaustive-deps
+    // ponytail: depend on the primitive total, not the stats object — a new object
+    // every render retried the AI call forever whenever generation failed
+  }, [stats?.total, executiveBriefing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const negativeReviews = reviews.filter(r => analyses.find(a => a.reviewId === r.id)?.sentimentLabel === 'negative');
+  const analysisByReview = new Map(analyses.map(a => [a.reviewId, a]));
+  const negativeReviews = reviews.filter(r => analysisByReview.get(r.id)?.sentimentLabel === 'negative');
   const loadActionPlan = async () => {
     setLoadingPlan(true);
     try {
@@ -148,10 +155,23 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="page-container" style={{ padding: '0 40px 40px' }}>
-      
+    <div className="page-container" style={{ padding: '22px 40px 40px' }}>
+
+      {/* Greeting */}
+      <div className="stagger-1" style={{ marginBottom: '20px' }}>
+        <div className="eyebrow">This week</div>
+        <h1 style={{ fontSize: 'clamp(1.5rem, 2.8vw, 2rem)', marginTop: '2px' }}>
+          {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 18 ? 'Good afternoon' : 'Good evening'}
+          {user?.businessName ? `, ${user.businessName}` : ''}
+        </h1>
+        <p style={{ color: 'var(--text-tertiary)', marginTop: '4px' }}>
+          Here is what changed, and what needs you first.
+        </p>
+      </div>
+
       {/* Quick Actions */}
       <div className="stagger-1" style={{ display: 'flex', gap: '12px', marginBottom: '24px', flexWrap: 'wrap' }}>
+        <QuickAction icon={qaIcons.causes} label="Causes" onClick={() => navigate('/causes')} />
         <QuickAction icon={qaIcons.upload} label="Import" onClick={() => navigate('/upload')} />
         <QuickAction icon={qaIcons.chat} label="Ask AI" onClick={() => navigate('/chat')} />
         <QuickAction icon={qaIcons.compose} label="Compose" onClick={() => navigate('/generate')} />
@@ -161,14 +181,14 @@ export default function Dashboard() {
 
       <div className="bento-grid">
 
-        {/* Executive Summary */}
+        {/* What stands out */}
         <div className="glass-panel hoverable stagger-2" style={{ gridColumn: 'span 8', padding: '28px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
             <h3 style={{ fontSize: '0.9rem', color: 'var(--text-tertiary)', fontWeight: 600 }}>
-              Executive Summary
+              What stands out
             </h3>
-            {hasApiKey() && (
-              <span className="badge badge-success" style={{ fontSize: '0.6rem' }}>AI Active</span>
+            {executiveBriefing && (
+              <span className="badge badge-success" style={{ fontSize: '0.6rem' }}>AI summary</span>
             )}
           </div>
 
@@ -179,12 +199,12 @@ export default function Dashboard() {
           ) : (
             <div>
               <p style={{ fontSize: '1.1rem', lineHeight: 1.6, color: 'var(--text)' }}>
-                {executiveBriefing || "Add a HuggingFace API key in Settings to enable AI-powered summaries."}
+                {executiveBriefing || "Upload reviews to enable AI-powered summaries."}
               </p>
               {stats.highRiskCount > 0 && (
                 <div style={{ marginTop: '16px' }}>
                   <button className="btn btn-secondary btn-sm" onClick={() => navigate('/respond')}>
-                    Review {stats.highRiskCount} critical {stats.highRiskCount === 1 ? 'review' : 'reviews'}
+                    See {stats.highRiskCount} {stats.highRiskCount === 1 ? 'review' : 'reviews'} to reply
                   </button>
                 </div>
               )}
@@ -195,7 +215,7 @@ export default function Dashboard() {
         {/* Risk Card */}
         <div className="glass-panel hoverable stagger-3" style={{ gridColumn: 'span 4', padding: '28px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '12px' }}>
-            Critical Reviews
+            Unhappy reviews
           </div>
           <div style={{
             fontSize: '3rem', fontWeight: 700, lineHeight: 1,
@@ -205,24 +225,24 @@ export default function Dashboard() {
             {stats.highRiskCount}
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-tertiary)', marginTop: '8px' }}>
-            {stats.highRiskCount > 0 ? 'Need immediate attention' : 'All clear'}
+            {stats.highRiskCount > 0 ? 'Worth a reply this week' : 'No unhappy reviews'}
           </div>
         </div>
 
         {/* Key Metrics */}
         <div className="glass-panel stagger-4" style={{ gridColumn: 'span 12', padding: '8px 16px', display: 'flex', justifyContent: 'space-around', alignItems: 'center', flexWrap: 'wrap' }}>
-          <StatCard label="Sentiment Score" value={stats.avgScore} color="var(--teal)" suffix="/100" trend={getTrend()} />
+          <StatCard label="Mood score" value={stats.avgScore} color="var(--teal)" suffix="/100" trend={getTrend()} />
           <StatCard label="Total Reviews" value={stats.total} color="var(--text)" />
           <StatCard label="Positive" value={`${Math.round((stats.positive / stats.total) * 100)}%`} color="var(--teal)" />
           <StatCard label="Avg Rating" value={stats.avgRating ? `${stats.avgRating.toFixed(1)} ★` : '—'} color="var(--amber)" />
-          <StatCard label="AI Responses" value={responses.length} color="var(--accent)" />
+          <StatCard label="Replies written" value={responses.length} color="var(--accent)" />
           <StatCard
-            label="Response Rate"
+            label="Reply rate"
             value={reviews.length ? `${Math.round((responses.length / reviews.length) * 100)}%` : '—'}
             color="var(--teal)"
           />
           <StatCard
-            label="Avg Response Time"
+            label="Avg reply time"
             value={(() => {
               if (!responses.length) return '—';
               const times = responses.map(r => {
@@ -238,11 +258,11 @@ export default function Dashboard() {
           />
         </div>
 
-        {/* AI Action Plan */}
+        {/* Fix list */}
         <div className="glass-panel hoverable" style={{ gridColumn: 'span 12', padding: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '12px' }}>
             <h3 style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)', fontWeight: 600 }}>
-              AI Action Plan {negativeReviews.length > 0 && `· ${negativeReviews.length} negative review${negativeReviews.length !== 1 ? 's' : ''}`}
+              Fix list {negativeReviews.length > 0 && `· ${negativeReviews.length} negative review${negativeReviews.length !== 1 ? 's' : ''}`}
             </h3>
             {!actionPlan && (
               <button className="btn btn-secondary btn-sm" onClick={loadActionPlan} disabled={loadingPlan}>
@@ -274,7 +294,7 @@ export default function Dashboard() {
         {/* Sentiment Chart */}
         <div className="glass-panel hoverable stagger-5" style={{ gridColumn: 'span 8', padding: '24px' }}>
           <h3 style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)', fontWeight: 600, marginBottom: '20px' }}>
-            Sentiment Over Time
+            Mood over time
           </h3>
           <div style={{ height: '200px' }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -295,10 +315,10 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Top Themes */}
+        {/* Top causes */}
         <div className="glass-panel hoverable stagger-6" style={{ gridColumn: 'span 4', padding: '24px' }}>
           <h3 style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)', fontWeight: 600, marginBottom: '20px' }}>
-            Top Themes
+            Top causes
           </h3>
           <div style={{ height: '200px' }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -354,7 +374,7 @@ export default function Dashboard() {
         {/* Chat History */}
         <div className="glass-panel stagger-8" style={{ gridColumn: 'span 6', padding: '24px' }}>
           <h3 style={{ fontSize: '0.85rem', color: 'var(--text-tertiary)', fontWeight: 600, marginBottom: '16px' }}>
-            AI Conversations
+            Recent questions
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '200px', overflowY: 'auto' }}>
             {chatHistory.slice(-5).reverse().map((msg, i) => (

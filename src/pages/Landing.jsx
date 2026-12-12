@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 
 const features = [
-  { title: 'Sentiment Analysis', desc: 'Every review scored and classified — positive, neutral, or negative — with confidence ratings.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg> },
-  { title: 'Theme Extraction', desc: 'Automatically identifies what customers talk about — food, service, wait time, parking.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg> },
-  { title: 'AI Responses', desc: 'Draft professional responses in any tone — apologetic, friendly, grateful — in seconds.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> },
+  { title: 'Causes, not scores', desc: 'The top reasons guests are unhappy, ranked by impact — with the exact words they used as proof.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg> },
+  { title: 'A fix list for this week', desc: 'Three concrete fixes per cause, with effort and cost. Mark one done and check the result in 14 days.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg> },
+  { title: 'Replies ready to copy', desc: 'Draft a calm, specific reply to a bad review — in your tone, without sounding robotic.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> },
   { title: 'Trend Tracking', desc: 'See how sentiment shifts over days, weeks, months. Spot problems before they escalate.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> },
   { title: 'Custom Analysis', desc: 'Build your own analysis templates — focus on delivery speed, hygiene, or whatever matters to you.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg> },
   { title: 'PDF Reports', desc: 'One-click executive briefings. Share with your team or investors in minutes.', icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> },
@@ -42,14 +42,14 @@ export default function Landing() {
       {/* Nav */}
       <nav style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '16px 40px', borderBottom: '1px solid var(--border)',
+        padding: '16px clamp(16px, 4vw, 40px)', borderBottom: '1px solid var(--border)',
         position: 'sticky', top: 0, zIndex: 100,
-        background: 'rgba(250,249,247,0.9)', backdropFilter: 'blur(8px)',
+        background: 'var(--bg-glass)', backdropFilter: 'blur(12px) saturate(1.2)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{
             width: '30px', height: '30px', borderRadius: '7px',
-            background: 'var(--teal)',
+            background: 'var(--gradient-accent)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontWeight: 700, color: 'white', fontSize: '0.75rem',
           }}>RQ</div>
@@ -63,7 +63,7 @@ export default function Landing() {
 
       {/* Hero */}
       <section style={{
-        padding: '100px 40px 80px', textAlign: 'center',
+        padding: '84px clamp(16px, 5vw, 40px) 64px', textAlign: 'center',
         maxWidth: '720px', margin: '0 auto',
       }}>
         <div style={{
@@ -74,48 +74,44 @@ export default function Landing() {
           marginBottom: '24px',
         }}>
           <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--teal)' }}/>
-          AI-powered review intelligence
+          Built for small hotels & shops
         </div>
 
         <h1 style={{
           fontSize: 'clamp(2rem, 5vw, 3.25rem)', fontWeight: 700,
           lineHeight: 1.15, marginBottom: '20px', letterSpacing: '-0.03em',
         }}>
-          Stop guessing what your customers think
+          Find out why your guests are unhappy. Then fix it.
         </h1>
 
         <p style={{
           fontSize: '1.1rem', color: 'var(--text-secondary)',
           maxWidth: '520px', marginBottom: '32px', lineHeight: 1.7,
         }}>
-          ReviewIQ reads your customer reviews, understands the sentiment, extracts the themes,
-          and tells you exactly what to do about it.
+          Paste your Google or Booking reviews. ReviewIQ shows the top causes, the exact words guests used, and a fix list for this week.
         </p>
 
         <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
           <Link to="/signup" className="btn btn-primary btn-xl">
-            Analyze my reviews free
+            Start free — takes 2 minutes
           </Link>
           <Link to="/login" className="btn btn-secondary btn-xl">Sign in</Link>
         </div>
 
         <p style={{ marginTop: '14px', fontSize: '0.8rem', color: 'var(--text-tertiary)' }}>
-          No credit card required. 50 reviews free every month.
+          No credit card. Load 60 hotel reviews in one click and see the causes.
         </p>
 
         {/* Review examples */}
-        <div style={{
-          marginTop: '64px', display: 'flex', gap: '12px',
-          flexWrap: 'wrap', justifyContent: 'center',
-        }}>
+        <div className="landing-quotes">
           {[
             { stars: 5, text: '"Absolutely love this place. Best pasta in the city."', sentiment: 'positive' },
             { stars: 2, text: '"Waited 45 minutes for cold food. Manager didn\'t care."', sentiment: 'negative' },
             { stars: 3, text: '"Decent food but slow service. Nice ambiance though."', sentiment: 'neutral' },
           ].map((r, i) => (
             <div key={i} className="card" style={{
-              padding: '16px', width: '240px', textAlign: 'left',
-              borderLeft: `3px solid ${r.sentiment === 'positive' ? 'var(--teal)' : r.sentiment === 'negative' ? 'var(--rose)' : 'var(--amber)'}`,
+              padding: '18px',
+              borderLeft: `3px solid ${r.sentiment === 'positive' ? 'var(--positive)' : r.sentiment === 'negative' ? 'var(--negative)' : 'var(--neutral)'}`,
             }}>
               <div style={{ marginBottom: '8px', fontSize: '0.8rem', color: 'var(--amber)' }}>
                 {'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}

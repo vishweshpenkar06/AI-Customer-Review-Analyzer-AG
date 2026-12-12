@@ -128,13 +128,13 @@ export default function UploadReviews() {
   return (
     <div className="page-content" style={{ maxWidth: '800px' }}>
       <div className="page-header">
-        <h1>Upload Reviews</h1>
-        <p>Paste reviews, upload a CSV, and let AI do the heavy lifting.</p>
+        <h1>Add reviews</h1>
+        <p>Paste them, import a CSV, or load the sample set from Settings — we will find the causes.</p>
       </div>
 
       {/* Platform selector */}
       <div style={{ marginBottom: '20px' }}>
-        <label className="form-label" style={{ marginBottom: '10px', display: 'block' }}>Review source platform</label>
+        <label className="form-label" style={{ marginBottom: '10px', display: 'block' }}>Where are these reviews from?</label>
         <div className="pill-group">
           {PLATFORMS.map(p => (
             <button key={p} className={`pill ${platform === p ? 'active' : ''}`}
@@ -152,7 +152,11 @@ export default function UploadReviews() {
           id="review-textarea"
           className="form-textarea"
           value={text}
-          onChange={e => setText(e.target.value)}
+          onChange={e => {
+            setText(e.target.value);
+            // Editing after a CSV import makes the stored row metadata stale.
+            if (csvReviews) setCsvReviews(null);
+          }}
           placeholder={`The food was absolutely incredible! Best pasta I've had in years...\n\nTerrible experience. Waited 45 minutes for our food...\n\nLovely ambiance and great wine selection...`}
           style={{ minHeight: '280px', fontSize: '0.875rem' }}
         />
@@ -164,7 +168,7 @@ export default function UploadReviews() {
       </div>
 
       {/* CSV Upload */}
-      <div className="divider-text" style={{ marginBottom: '16px' }}>OR upload a CSV/Excel file</div>
+      <div className="divider-text" style={{ marginBottom: '16px' }}>OR upload a CSV file</div>
       <div
         id="csv-drop-zone"
         onDragOver={e => { e.preventDefault(); setDragOver(true); }}

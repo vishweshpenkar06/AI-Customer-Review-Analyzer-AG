@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useReviews } from '../context/ReviewContext';
+import { analyzeReviewBatch } from '../services/geminiService';
 import toast from 'react-hot-toast';
 
 const INDUSTRIES = ['Restaurant & Café', 'Hotel & Hospitality', 'Retail', 'E-commerce', 'Health & Beauty', 'Fitness & Gym', 'Healthcare & Clinic', 'Services', 'Other'];
@@ -68,7 +69,7 @@ function TipBox({ icon, text }) {
 
 export default function Onboarding() {
   const { user, updateUser } = useAuth();
-  const { addReviews } = useReviews();
+  const { addReviews, addAnalysis } = useReviews();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [profile, setProfile] = useState({ industry: 'Restaurant & Café', location: '' });
@@ -79,8 +80,9 @@ export default function Onboarding() {
   const nextStep = () => setStep(s => Math.min(s + 1, steps.length - 1));
   const prevStep = () => setStep(s => Math.max(s - 1, 0));
 
-  const saveProfile = () => {
-    updateUser({ ...profile, onboardingComplete: false });
+  const saveProfile = async () => {
+    const ok = await updateUser({ ...profile });
+    if (!ok) { toast.error('Failed to save profile.'); return; }
     toast.success('Profile saved!');
     nextStep();
   };
@@ -94,14 +96,17 @@ export default function Onboarding() {
     
     setAnalyzing(true);
     try {
-      const batchId = crypto.randomUUID();
-      addReviews(lines.map(rawText => ({ rawText, batchId, platformLabel: 'Manual' })));
+      const added = await addReviews(lines.map(rawText => ({ rawText, source: 'manual' })));
+      // Onboarding used to skip analysis, so the dashboard stayed empty after setup.
+      const analyses = await analyzeReviewBatch(added, user?.industry || profile.industry || 'General');
+      for (let i = 0; i < analyses.length; i++) {
+        if (!added[i]) continue;
+        try { await addAnalysis({ ...analyses[i], reviewId: added[i].id }); } catch { /* one bad row must not block onboarding */ }
+      }
+      await updateUser({ onboardingComplete: true });
       setStep(3);
-      setTimeout(() => {
-        setDone(true);
-        updateUser({ onboardingComplete: true });
-        toast.success(`${lines.length} reviews added!`);
-      }, 1500);
+      setDone(true);
+      toast.success(`${added.length} reviews added!`);
     } catch {
       toast.error('Failed to add reviews.');
     } finally {

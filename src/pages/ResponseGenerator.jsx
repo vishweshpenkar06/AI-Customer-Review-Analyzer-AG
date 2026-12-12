@@ -65,7 +65,7 @@ export default function ResponseGenerator() {
   if (!reviews.length) {
     return (
       <div className="page-content">
-        <div className="page-header"><h1>AI Response Generator</h1></div>
+        <div className="page-header"><h1>Compose a reply</h1></div>
         <EmptyState icon="💬" title="No reviews yet"
           description="Upload reviews first to generate AI-powered responses."
           action={() => navigate('/upload')} actionLabel="Upload reviews →"/>
@@ -76,7 +76,7 @@ export default function ResponseGenerator() {
   return (
     <div className="page-content">
       <div className="page-header">
-        <h1>AI Response Generator</h1>
+        <h1>Compose a reply</h1>
         <p>Generate professional, tone-matched responses to any review.</p>
       </div>
 
@@ -102,7 +102,7 @@ export default function ResponseGenerator() {
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                       {analysis && <SentimentBadge label={analysis.sentimentLabel} size="xs"/>}
-                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{review.platformLabel}</span>
+                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>{review.source}</span>
                     </div>
                     <p style={{
                       fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.4,

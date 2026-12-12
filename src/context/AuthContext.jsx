@@ -55,8 +55,10 @@ export function AuthProvider({ children }) {
     try {
       const { user: updated } = await authAPI.update(updates);
       setUser(prev => ({ ...prev, ...updated }));
+      return true;
     } catch (err) {
       console.error('Update failed:', err);
+      return false;
     }
   };
 

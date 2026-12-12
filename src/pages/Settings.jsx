@@ -5,16 +5,17 @@ import { useTheme } from '../hooks/useTheme';
 import { getActiveProvider } from '../services/geminiService';
 import { FREE_MODELS } from '../services/huggingface';
 import { Modal } from '../components/UI/Modal';
-import { syncAPI, businessesAPI, briefingsAPI, alertsAPI } from '../services/api';
+import { syncAPI, businessesAPI, briefingsAPI, alertsAPI, feedbackAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
 const INDUSTRIES = ['Restaurant & Café', 'Hotel & Hospitality', 'Retail', 'E-commerce', 'Health & Beauty', 'Fitness & Gym', 'Healthcare & Clinic', 'Services', 'Other'];
-const TABS = ['Profile', 'API Key', 'Review Sync', 'Briefings', 'Alerts', 'Subscription', 'Data Backup', 'Danger Zone'];
+const TABS = ['Profile', 'AI Provider', 'Review Sync', 'Briefings', 'Alerts', 'Subscription', 'Data Backup', 'Danger Zone'];
+const FREE_LIMIT = 50;
 
 export default function Settings() {
   const { user, updateUser } = useAuth();
   const { reviews, responses, analyses, chatHistory, deleteAllData, addReviews, addAnalysis } = useReviews();
-  const { theme, toggle: toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const [tab, setTab] = useState('Profile');
   const [profile, setProfile] = useState({
     businessName: user?.businessName || '',
@@ -23,6 +24,10 @@ export default function Settings() {
   });
   const [deleteModal, setDeleteModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [feedbackType, setFeedbackType] = useState('general');
+  const [sendingFeedback, setSendingFeedback] = useState(false);
+  const [sampleBusy, setSampleBusy] = useState(false);
 
   // Sync state
   const [syncConfig, setSyncConfig] = useState(null);
@@ -84,19 +89,73 @@ export default function Settings() {
     }
   }, [tab]);
 
-  const saveProfile = () => {
+  const saveProfile = async () => {
     setSaving(true);
-    setTimeout(() => {
-      updateUser(profile);
-      toast.success('Profile saved!');
+    try {
+      if (await updateUser(profile)) toast.success('Profile saved!');
+      else toast.error('Failed to save profile.');
+    } finally {
       setSaving(false);
-    }, 400);
+    }
   };
 
-  const handleDeleteAll = () => {
-    deleteAllData();
-    setDeleteModal(false);
-    toast.success('All data deleted.');
+  const handleDeleteAll = async () => {
+    try {
+      await deleteAllData();
+      setDeleteModal(false);
+      toast.success('All data deleted.');
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete data.');
+    }
+  };
+
+  const getBusinessId = async () => {
+    const { businesses } = await businessesAPI.list();
+    return businesses?.[0]?.id;
+  };
+
+  const handleLoadSample = async () => {
+    setSampleBusy(true);
+    try {
+      const bizId = await getBusinessId();
+      if (!bizId) { toast.error('No business found. Create one first.'); return; }
+      const result = await businessesAPI.loadSample(bizId);
+      toast.success(result.added ? `${result.added} sample reviews loaded.` : 'Sample reviews already loaded.');
+      setTimeout(() => window.location.reload(), 700);
+    } catch (err) {
+      toast.error(err.message || 'Failed to load sample reviews');
+    } finally {
+      setSampleBusy(false);
+    }
+  };
+
+  const handleRemoveSample = async () => {
+    setSampleBusy(true);
+    try {
+      const bizId = await getBusinessId();
+      if (!bizId) { toast.error('No business found.'); return; }
+      const result = await businessesAPI.removeSample(bizId);
+      toast.success(`${result.deleted} sample reviews removed.`);
+      setTimeout(() => window.location.reload(), 700);
+    } catch (err) {
+      toast.error(err.message || 'Failed to remove sample reviews');
+    } finally {
+      setSampleBusy(false);
+    }
+  };
+
+  const sendFeedback = async () => {
+    if (!feedbackMessage.trim()) { toast.error('Write a short message first.'); return; }
+    setSendingFeedback(true);
+    try {
+      await feedbackAPI.send({ type: feedbackType, message: feedbackMessage.trim() });
+      setFeedbackMessage('');
+      toast.success('Thanks — feedback sent.');
+    } catch (err) {
+      toast.error(err.message || 'Failed to send feedback');
+    } finally {
+      setSendingFeedback(false);
+    }
   };
 
   const handleSaveSync = async () => {
@@ -156,7 +215,6 @@ export default function Settings() {
     }
   };
 
-  const FREE_LIMIT = 50;
   const usagePercent = Math.min(100, Math.round((reviews.length / FREE_LIMIT) * 100));
   const isPro = user?.subscriptionTier === 'pro';
 
@@ -164,7 +222,7 @@ export default function Settings() {
     <div className="page-content" style={{ maxWidth: '760px' }}>
       <div className="page-header">
         <h1>Settings</h1>
-        <p>Manage your business profile, API key, and subscription.</p>
+        <p>Manage your business profile, AI provider, and notifications.</p>
       </div>
 
       {/* Tabs */}
@@ -210,19 +268,42 @@ export default function Settings() {
             <div className="form-group">
               <label className="form-label">Theme</label>
               <div style={{ display: 'flex', gap: '8px' }}>
-                <button className={`pill ${theme === 'light' ? 'active' : ''}`} onClick={() => toggleTheme()}>☀️ Light</button>
-                <button className={`pill ${theme === 'dark' ? 'active' : ''}`} onClick={() => toggleTheme()}>🌙 Dark</button>
+                <button className={`pill ${theme === 'light' ? 'active' : ''}`} onClick={() => setTheme('light')}>☀️ Light</button>
+                <button className={`pill ${theme === 'dark' ? 'active' : ''}`} onClick={() => setTheme('dark')}>🌙 Dark</button>
               </div>
             </div>
             <button className="btn btn-primary" onClick={saveProfile} disabled={saving}>
               {saving ? 'Saving…' : 'Save Profile'}
             </button>
+
+            <div style={{ borderTop: '1px solid var(--border)', paddingTop: '18px', marginTop: '6px' }}>
+              <h4 style={{ fontSize: '0.95rem', marginBottom: '4px' }}>Help us improve</h4>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '10px' }}>
+                What confused you, what is missing, or what broke? We read every note.
+              </p>
+              <select className="form-select" value={feedbackType}
+                onChange={e => setFeedbackType(e.target.value)}
+                style={{ marginBottom: '10px' }}>
+                <option value="general">General feedback</option>
+                <option value="idea">Idea for a feature</option>
+                <option value="confusing">Something confused me</option>
+                <option value="bug">Something is broken</option>
+              </select>
+              <textarea className="form-textarea" value={feedbackMessage}
+                onChange={e => setFeedbackMessage(e.target.value)}
+                maxLength={2000}
+                placeholder="Tell us in your own words…"
+                style={{ minHeight: '90px', marginBottom: '10px' }}/>
+              <button className="btn btn-secondary" onClick={sendFeedback} disabled={sendingFeedback}>
+                {sendingFeedback ? 'Sending…' : 'Send feedback'}
+              </button>
+            </div>
           </div>
         </div>
       )}
 
       {/* API Key */}
-      {tab === 'API Key' && (
+      {tab === 'AI Provider' && (
         <div className="card" style={{ padding: '28px' }}>
           <h3 style={{ marginBottom: '8px' }}>AI Provider</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
@@ -598,6 +679,21 @@ export default function Settings() {
             Export all your data as a JSON file, or restore from a previous backup.
           </p>
 
+          <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px dashed var(--border)', background: 'var(--bg-secondary)', marginBottom: '16px' }}>
+            <h4 style={{ marginBottom: '6px', fontSize: '0.95rem' }}>Demo data</h4>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
+              Load a realistic set of example reviews with ready-made insights, or remove them. Real reviews are never touched.
+            </p>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button className="btn btn-primary btn-sm" onClick={handleLoadSample} disabled={sampleBusy}>
+                {sampleBusy ? 'Loading…' : 'Load sample reviews'}
+              </button>
+              <button className="btn btn-secondary btn-sm" onClick={handleRemoveSample} disabled={sampleBusy}>
+                Remove sample reviews
+              </button>
+            </div>
+          </div>
+
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             {/* Export */}
             <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-elevated)' }}>
@@ -653,20 +749,33 @@ export default function Settings() {
                         return;
                       }
                       // ponytail: backend assigns new IDs on insert, so dedupe by
-                      // content — ID-based filtering re-imported the same file twice
-                      const existingKeys = new Set(reviews.map(r => `${r.source}|${r.reviewDate}|${r.rawText}`));
-                      const newReviews = backup.reviews.filter(r => !existingKeys.has(`${r.source}|${r.reviewDate}|${r.rawText}`));
-                      if (newReviews.length) {
-                        await addReviews(newReviews);
+                      // content and remap old review IDs before restoring analyses
+                      const keyOf = r => `${r.source || 'manual'}|${r.reviewDate || ''}|${r.rawText}`;
+                      const existingByKey = new Map(reviews.map(r => [keyOf(r), r]));
+                      const idMap = new Map();
+                      const newReviews = [];
+                      (backup.reviews || []).forEach(r => {
+                        const existing = existingByKey.get(keyOf(r));
+                        if (existing) idMap.set(r.id, existing.id);
+                        else newReviews.push(r);
+                      });
+
+                      const added = newReviews.length ? await addReviews(newReviews) : [];
+                      newReviews.forEach((r, i) => { if (added[i]) idMap.set(r.id, added[i].id); });
+
+                      const analyzedIds = new Set(analyses.map(a => a.reviewId));
+                      let restoredAnalyses = 0;
+                      for (const a of backup.analyses || []) {
+                        const reviewId = idMap.get(a.reviewId);
+                        if (!reviewId || analyzedIds.has(reviewId)) continue;
+                        try {
+                          await addAnalysis({ ...a, reviewId });
+                          analyzedIds.add(reviewId);
+                          restoredAnalyses++;
+                        } catch { /* skip an analysis whose review could not be restored */ }
                       }
 
-                      const existingAnalysisIds = new Set(analyses.map(a => a.reviewId));
-                      const newAnalyses = (backup.analyses || []).filter(a => !existingAnalysisIds.has(a.reviewId));
-                      for (const a of newAnalyses) {
-                        await addAnalysis(a);
-                      }
-
-                      toast.success(`Restored ${newReviews.length} reviews, ${newAnalyses.length} analyses.`);
+                      toast.success(`Restored ${added.length} reviews, ${restoredAnalyses} analyses.`);
                     } catch {
                       toast.error('Failed to parse backup file.');
                     }

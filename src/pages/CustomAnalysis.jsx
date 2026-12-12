@@ -133,8 +133,8 @@ export default function CustomAnalysis() {
   return (
     <div className="page-content">
       <div className="page-header">
-        <h1>Custom Analysis Templates</h1>
-        <p>Define domain-specific analysis prompts and apply them to individual reviews</p>
+        <h1>Analysis templates</h1>
+        <p>Apply a focused lens to one review — speed, quality, cleanliness, value.</p>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: '20px', alignItems: 'start' }}>
@@ -214,7 +214,7 @@ export default function CustomAnalysis() {
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
                       {analysis && <SentimentBadge label={analysis.sentimentLabel} size="xs" />}
-                      <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>{review.platformLabel}</span>
+                      <span style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>{review.source}</span>
                     </div>
                     <p style={{
                       fontSize: '0.75rem', color: 'var(--text-secondary)', lineHeight: 1.3,

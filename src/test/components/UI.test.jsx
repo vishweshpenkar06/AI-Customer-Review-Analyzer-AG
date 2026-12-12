@@ -72,22 +72,22 @@ describe('Modal', () => {
 describe('SentimentBadge', () => {
   it('renders positive badge', () => {
     render(<SentimentBadge label="positive" />);
-    expect(screen.getByText(/Positive/)).toBeDefined();
+    expect(screen.getByText(/Happy/)).toBeDefined();
   });
 
   it('renders neutral badge', () => {
     render(<SentimentBadge label="neutral" />);
-    expect(screen.getByText(/Neutral/)).toBeDefined();
+    expect(screen.getByText(/Mixed/)).toBeDefined();
   });
 
   it('renders negative badge', () => {
     render(<SentimentBadge label="negative" />);
-    expect(screen.getByText(/Negative/)).toBeDefined();
+    expect(screen.getByText(/Unhappy/)).toBeDefined();
   });
 
   it('defaults to neutral for unknown label', () => {
     render(<SentimentBadge label="unknown" />);
-    expect(screen.getByText(/Neutral/)).toBeDefined();
+    expect(screen.getByText(/Mixed/)).toBeDefined();
   });
 
   it('renders with xs size', () => {

@@ -1,17 +1,26 @@
 // Frontend API Client for ReviewIQ Backend
 // Drop-in replacement for localStorage-based context
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+// Same-origin by default: Express serves the built app and /api from one host.
+// VITE_API_URL only exists for split deployments; dev Vite proxies /api.
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
-// Generic fetch wrapper with auth
+function readCookie(name) {
+  const part = document.cookie.split('; ').find(c => c.startsWith(`${name}=`));
+  return part ? part.slice(name.length + 1) : '';
+}
+
+// Generic fetch wrapper with auth + CSRF
 async function apiFetch(endpoint, options = {}) {
   const token = localStorage.getItem('reviewiq_token');
+  const csrf = readCookie('csrf');
   
   const res = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
       ...options.headers,
     },
     credentials: 'include',
@@ -72,6 +81,25 @@ export const businessesAPI = {
   invite: (id, email, role) => apiFetch(`/businesses/${id}/invite`, { method: 'POST', body: JSON.stringify({ email, role }) }),
   updateMemberRole: (id, userId, role) => apiFetch(`/businesses/${id}/members/${userId}`, { method: 'PUT', body: JSON.stringify({ role }) }),
   removeMember: (id, userId) => apiFetch(`/businesses/${id}/members/${userId}`, { method: 'DELETE' }),
+  loadSample: (id, type) => apiFetch(`/businesses/${id}/sample`, { method: 'POST', body: JSON.stringify({ type }) }),
+  removeSample: (id) => apiFetch(`/businesses/${id}/sample`, { method: 'DELETE' }),
+};
+
+// Feedback API
+export const feedbackAPI = {
+  send: (data) => apiFetch('/feedback', { method: 'POST', body: JSON.stringify(data) }),
+};
+
+// Cause engine
+export const causesAPI = {
+  home: (businessId) => apiFetch(`/businesses/${businessId}/home`),
+  list: (businessId, windowDays = 30) => apiFetch(`/businesses/${businessId}/causes?window=${windowDays}`),
+  detail: (businessId, aspect, windowDays = 30) => apiFetch(`/businesses/${businessId}/causes/${aspect}?window=${windowDays}`),
+  analyze: (businessId) => apiFetch(`/businesses/${businessId}/analyze`, { method: 'POST', body: '{}' }),
+  job: (jobId) => apiFetch(`/jobs/${jobId}`),
+  generateFixes: (businessId, aspect) => apiFetch(`/businesses/${businessId}/causes/${aspect}/fixes`, { method: 'POST', body: '{}' }),
+  setFixStatus: (businessId, fixId, status) => apiFetch(`/businesses/${businessId}/fixes/${fixId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  fixImpact: (businessId, fixId) => apiFetch(`/businesses/${businessId}/fixes/${fixId}/impact`),
 };
 
 // Sync API (review auto-pull from Google/Yelp)

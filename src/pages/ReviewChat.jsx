@@ -199,7 +199,7 @@ export default function ReviewChat() {
       addChatMessage('ai', response);
     } catch (err) {
       toast.error(err.message);
-      addChatMessage('system', 'Error: Connection to Oracle failed. Check API Key.');
+      addChatMessage('system', 'Something went wrong. Your reviews are safe — try again.');
     } finally {
       setLoading(false);
     }
@@ -221,10 +221,10 @@ export default function ReviewChat() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }} className="stagger-1">
         <div>
           <h2 style={{ fontSize: '1.2rem', color: 'var(--accent-cyan)', letterSpacing: '2px', textTransform: 'uppercase' }}>
-            Interactive AI Oracle
+            Ask your reviews
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-            Query your entire review database using natural language or voice.
+            Ask a question in plain language. Answers cite the reviews they came from.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -250,9 +250,9 @@ export default function ReviewChat() {
           {chatHistory.length === 0 ? (
             <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
               <div style={{ fontSize: '4rem', marginBottom: '16px', opacity: 0.5 }}>🧠</div>
-              <h3 style={{ fontSize: '1.1rem', color: 'var(--text-secondary)' }}>Oracle Standing By</h3>
+              <h3 style={{ fontSize: '1.1rem', color: 'var(--text-secondary)' }}>Ask anything about your reviews</h3>
               <p style={{ fontSize: '0.9rem', maxWidth: '400px', textAlign: 'center', marginTop: '8px' }}>
-                Ask complex questions like: "Compare my food quality complaints this week versus last week."
+                Ask complex questions like: "What do guests complain about most this month?"
               </p>
               {voiceSupported && (
                 <p style={{ fontSize: '0.8rem', color: 'var(--accent)', marginTop: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -296,7 +296,7 @@ export default function ReviewChat() {
           {loading && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
               <div style={{ fontSize: '0.7rem', color: 'var(--accent-cyan)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '1px' }}>
-                Oracle Scanning Databanks...
+                Finding the answer…
               </div>
               <div style={{ padding: '16px 20px', background: 'rgba(0,240,255,0.05)', border: '1px solid rgba(0,240,255,0.2)', borderRadius: '16px' }}>
                 <span className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--accent-cyan)', borderTopColor: 'transparent' }}/>
@@ -328,7 +328,7 @@ export default function ReviewChat() {
             <input
               ref={inputRef}
               type="text"
-              placeholder={isListening ? "Listening... speak now" : "Ask the Oracle or click mic to speak..."}
+              placeholder={isListening ? "Listening... speak now" : "Ask a question, or tap the mic…"}
               value={query}
               onChange={e => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}

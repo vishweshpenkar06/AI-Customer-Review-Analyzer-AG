@@ -221,17 +221,20 @@ function csvField(value) {
 }
 
 export function downloadCSV(reviews, analyses, filename = 'ReviewIQ_Reviews.csv') {
-  const headers = ['Date', 'Review', 'Rating', 'Author', 'Sentiment', 'Score', 'Themes'];
+  const headers = ['Date', 'Platform', 'Review', 'Rating', 'Author', 'Sentiment', 'Score', 'Themes', 'Emotions'];
+  const analysisByReview = new Map(analyses.map(a => [a.reviewId, a]));
   const rows = reviews.map(r => {
-    const analysis = analyses.find(a => a.reviewId === r.id);
+    const analysis = analysisByReview.get(r.id);
     return [
       r.reviewDate || '',
+      r.source || '',
       r.rawText || '',
       r.starRating || '',
       r.authorName || '',
       analysis?.sentimentLabel || '',
       analysis?.sentimentScore || '',
       (analysis?.themes || []).join('; '),
+      (analysis?.emotions || []).join('; '),
     ].map(csvField);
   });
 

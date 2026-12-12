@@ -9,6 +9,7 @@ import { injectResponsiveStyles } from './styles/responsive';
 
 import Sidebar from './components/Layout/Sidebar';
 import Header  from './components/Layout/Header';
+import MobileNav from './components/Layout/MobileNav';
 
 // Lazy-loaded pages for code splitting
 const Landing           = lazy(() => import('./pages/Landing'));
@@ -18,6 +19,7 @@ const ForgotPassword    = lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword     = lazy(() => import('./pages/ResetPassword'));
 const Onboarding        = lazy(() => import('./pages/Onboarding'));
 const Dashboard         = lazy(() => import('./pages/Dashboard'));
+const Causes            = lazy(() => import('./pages/Causes'));
 const UploadReviews     = lazy(() => import('./pages/UploadReviews'));
 const ReviewExplorer    = lazy(() => import('./pages/ReviewExplorer'));
 const Trends            = lazy(() => import('./pages/Trends'));
@@ -57,6 +59,7 @@ function AppShell({ children }) {
           </Suspense>
         </main>
       </div>
+      <MobileNav/>
     </div>
   );
 }
@@ -68,10 +71,10 @@ function PrivateRoute({ children }) {
   return user ? children : <Navigate to="/login" replace/>;
 }
 
-// Redirect logged-in users away from auth pages
+// Redirect logged-in users away from auth pages; new accounts go finish onboarding
 function PublicOnlyRoute({ children }) {
   const { user } = useAuth();
-  return user ? <Navigate to="/dashboard" replace/> : children;
+  return user ? <Navigate to={user.onboardingComplete ? '/dashboard' : '/onboarding'} replace/> : children;
 }
 
 function AppRoutes() {
@@ -88,14 +91,15 @@ function AppRoutes() {
 
         {/* Protected App */}
         <Route path="/dashboard" element={<PrivateRoute><AppShell><Dashboard/></AppShell></PrivateRoute>}/>
+        <Route path="/causes"    element={<PrivateRoute><AppShell><Causes/></AppShell></PrivateRoute>}/>
         <Route path="/upload"    element={<PrivateRoute><AppShell><UploadReviews/></AppShell></PrivateRoute>}/>
         <Route path="/explore"   element={<PrivateRoute><AppShell><ReviewExplorer/></AppShell></PrivateRoute>}/>
         <Route path="/trends"    element={<PrivateRoute><AppShell><Trends/></AppShell></PrivateRoute>}/>
         <Route path="/chat"      element={<PrivateRoute><AppShell><ReviewChat/></AppShell></PrivateRoute>}/>
         <Route path="/respond"   element={<PrivateRoute><AppShell><AutoResponder/></AppShell></PrivateRoute>}/>
-      <Route path="/generate"  element={<PrivateRoute><AppShell><ResponseGenerator/></AppShell></PrivateRoute>}/>
-      <Route path="/analyze"   element={<PrivateRoute><AppShell><CustomAnalysis/></AppShell></PrivateRoute>}/>
-      <Route path="/reports"   element={<PrivateRoute><AppShell><Reports/></AppShell></PrivateRoute>}/>
+        <Route path="/generate"  element={<PrivateRoute><AppShell><ResponseGenerator/></AppShell></PrivateRoute>}/>
+        <Route path="/analyze"   element={<PrivateRoute><AppShell><CustomAnalysis/></AppShell></PrivateRoute>}/>
+        <Route path="/reports"   element={<PrivateRoute><AppShell><Reports/></AppShell></PrivateRoute>}/>
         <Route path="/settings"  element={<PrivateRoute><AppShell><Settings/></AppShell></PrivateRoute>}/>
 
         {/* Fallback */}
@@ -115,27 +119,27 @@ export default function App() {
     <BrowserRouter>
       <ErrorBoundary>
         <ThemeProvider>
-        <AuthProvider>
-          <ReviewProvider>
-            <AppRoutes/>
-            <Toaster
-            position="top-right"
-            toastOptions={{
-              style: {
-                background: 'var(--paper-raised)',
-                color: 'var(--text)',
-                border: '1px solid var(--border)',
-                boxShadow: 'var(--shadow-lg)',
-                borderRadius: '12px',
-                fontSize: '0.875rem',
-              },
-              success: { iconTheme: { primary: '#0d9488', secondary: '#fff' } },
-              error:   { iconTheme: { primary: '#e11d48', secondary: '#fff' } },
-            }}
-          />
-        </ReviewProvider>
-      </AuthProvider>
-      </ThemeProvider>
+          <AuthProvider>
+            <ReviewProvider>
+              <AppRoutes/>
+              <Toaster
+                position="top-right"
+                toastOptions={{
+                  style: {
+                    background: 'var(--paper-raised)',
+                    color: 'var(--text)',
+                    border: '1px solid var(--border)',
+                    boxShadow: 'var(--shadow-lg)',
+                    borderRadius: '12px',
+                    fontSize: '0.875rem',
+                  },
+                  success: { iconTheme: { primary: '#0d9488', secondary: '#fff' } },
+                  error:   { iconTheme: { primary: '#e11d48', secondary: '#fff' } },
+                }}
+              />
+            </ReviewProvider>
+          </AuthProvider>
+        </ThemeProvider>
       </ErrorBoundary>
     </BrowserRouter>
   );

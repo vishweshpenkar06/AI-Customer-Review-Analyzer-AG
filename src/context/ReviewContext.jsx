@@ -20,7 +20,16 @@ export function ReviewProvider({ children }) {
   const [isDrafting, setIsDrafting] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      // Logging out must not leave the previous account's data in memory.
+      setReviews([]);
+      setAnalyses([]);
+      setResponses([]);
+      setChatHistory([]);
+      setDraftQueue([]);
+      setExecutiveBriefing('');
+      return;
+    }
     
     async function loadData() {
       try {
@@ -82,8 +91,8 @@ export function ReviewProvider({ children }) {
 
   const getStats = () => {
     if (!reviews.length) return null;
-    const scoredIds = analyses.map(a => a.reviewId);
-    const validReviews = reviews.filter(r => scoredIds.includes(r.id));
+    const scoredIds = new Set(analyses.map(a => a.reviewId));
+    const validReviews = reviews.filter(r => scoredIds.has(r.id));
     if (!validReviews.length) return null;
 
     let totalScore = 0;
@@ -127,9 +136,10 @@ export function ReviewProvider({ children }) {
   const getHeatmapData = () => {
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const map = { Sun: [], Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [] };
+    const reviewById = new Map(reviews.map(r => [r.id, r]));
     
     analyses.forEach(a => {
-      const review = reviews.find(r => r.id === a.reviewId);
+      const review = reviewById.get(a.reviewId);
       if (review && review.reviewDate) {
         const d = new Date(review.reviewDate).getDay();
         map[days[d]].push(a.sentimentScore);
@@ -148,9 +158,10 @@ export function ReviewProvider({ children }) {
 
   const getTrendData = () => {
     const dateMap = {};
+    const reviewById = new Map(reviews.map(r => [r.id, r]));
 
     analyses.forEach(a => {
-      const review = reviews.find(r => r.id === a.reviewId);
+      const review = reviewById.get(a.reviewId);
       if (review && review.reviewDate) {
         const dateKey = review.reviewDate;
         if (!dateMap[dateKey]) {
