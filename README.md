@@ -1,156 +1,116 @@
-# ReviewIQ — AI Customer Review Analyzer
+# ReviewIQ
 
-Turn customer reviews into business intelligence. Analyze sentiment, extract insights, spot trends, and generate AI responses — all powered by Google Gemini.
+**Find out _why_ your guests and customers are unhappy — and what to fix first.**
 
-## Features
+ReviewIQ reads your Google / Booking / Yelp / Zomato reviews (pasted or CSV) and turns them into a weekly to-do list for a small hotel or shop. Cause-first, not score-first.
 
-- **AI Sentiment Analysis** — Classify reviews as positive/neutral/negative with confidence scores
-- **Theme & Emotion Extraction** — Discover what topics and emotions customers mention most
-- **AI Action Plan** — One click turns negative reviews into 3–5 concrete weekly fixes with impact ratings
-- **AI Response Generator** — Get tone-matched responses (Professional, Friendly, Apologetic, Grateful)
-- **Auto-Responder Queue** — AI pre-drafts responses for critical reviews; approve or reject
-- **Custom Analysis Templates** — Domain-specific prompts for delivery speed, quality, hygiene, etc.
-- **Interactive AI Oracle** — Ask natural language questions about your review data (RAG)
-- **Trend Analysis** — 6+ charts: sentiment over time, rating distribution, emotion cloud, theme frequency
-- **Executive Briefing** — Scheduled daily/weekly AI-generated summaries emailed to business owners
-- **Auto-Sync Reviews** — Pull reviews automatically from Google Business Profile or Yelp Fusion
-- **Sentiment Alerts** — Slack webhook + email notifications when negative reviews arrive
-- **Multi-Tenancy** — Business roles (owner/admin/member) with shared access
-- **PDF & CSV Export** — Professional C-suite briefings or raw data exports
-- **Command Palette** — Navigate instantly with Cmd+K
-- **CSV Import** — Drag-and-drop CSV with auto column detection
+> **Live demo:** _coming with the v2 rebuild._ Until then, run locally (60 seconds, see below).
 
-## Tech Stack
+## What works today
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | React 19 + Vite 8 |
-| Backend | Express.js + better-sqlite3 |
-| AI | Google Gemini 1.5 Flash → Groq (Llama 3.3) → HuggingFace fallback chain |
-| Auth | bcrypt + JWT (httpOnly cookies) |
-| Charts | Recharts |
-| PDF | jsPDF |
-| CSV | PapaParse |
-| Styling | Custom light/dark "warm paper" design system (DM Sans + Fraunces) |
+- Email/password accounts (JWT in an httpOnly cookie, CSRF-protected mutations)
+- Mobile-first shell with bottom tabs and a polished light/dark design system
+- Paste reviews or import a CSV, with column mapping
+- Load a realistic demo dataset (60 hotel / 45 shop reviews) with ready-made insights — no AI key needed
+- **Causes**: ranked reasons customers are unhappy, with real quotes, trend and share of negative feedback
+- **Fix list**: 3 concrete fixes per cause, start/done tracking, and a 14-day before/after check
+- AI analysis: mood, themes, emotions per review
+- Dashboard: average score, trends, themes, recent activity
+- AI Action Plan: 3–5 fixes from negative reviews
+- AI reply drafts (Professional / Friendly / Apologetic / Grateful)
+- Auto-Responder queue for low-star reviews
+- Grounded Q&A over your reviews
+- Weekly/daily email briefings (SMTP) and negative-review alerts (email + Slack webhook)
+- Optional Google Places / Yelp Fusion sync (latest reviews only — see note below)
+- PDF, Excel and CSV export
+- In-app feedback captured to the database
 
-## Free API Keys (all tiers are free — no credit card, no trial)
+**v2 roadmap:** cause-first Home, evidence quotes, fix tracking (“Did it work?”), sample-data demo, mobile-first navigation, plain-language copy, Postgres durability. See `docs/MASTERPLAN.md` and `docs/AUDIT.md`.
 
-The app runs without any key (neutral fallbacks), but these unlock the full AI:
+## Stack
 
-| Key | Get it from | Covers |
-|-----|-------------|--------|
-| `GEMINI_API_KEY` | [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey) | Primary AI — analysis, briefings, drafts, chat, action plans |
-| `GROQ_API_KEY` | [console.groq.com/keys](https://console.groq.com/keys) | Automatic free fallback when Gemini is unavailable/rate-limited |
-| `HUGGINGFACE_API_KEY` | [hf.co/settings/tokens](https://hf.co/settings/tokens) | Second fallback (browser-side Oracle chat) |
+React 19 + Vite 8 · Express 4 + better-sqlite3 (Postgres in Phase 1) · Gemini → Groq server-side fallback · JWT + bcrypt · Recharts · jsPDF.
 
-## Getting Started
+## Quick start
 
-### Prerequisites
-
-- Node.js 18+
-- A [Google Gemini API key](https://aistudio.google.com/app/apikey)
-
-### Quick Start
+Requirements: Node.js 20+.
 
 ```bash
 npm install
-cd backend && npm install
-cp backend/.env.example backend/.env   # edit with your keys
-cd ..
-npm run dev
+cd backend && npm install && cd ..
+cp backend/.env.example backend/.env   # add GEMINI_API_KEY (free)
+npm run dev                            # API :3001 + app :5173 (proxied)
 ```
 
-1. Sign up for a free account
-2. Go to **Settings → API Key** and enter your Gemini API key (or set `GEMINI_API_KEY` in `backend/.env`)
-3. Upload reviews via paste or CSV
-4. Explore your dashboard, trends, and AI insights
+Open http://localhost:5173, sign up, and paste a few reviews.
 
-### Backend Environment Variables
+AI keys are **server-side only** — users never enter a key. Without a key the app still runs and stores reviews, with neutral analysis fallbacks.
 
-Set these in `backend/.env` (copy from `backend/.env.example`):
+### Environment variables (`backend/.env`)
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `JWT_SECRET` | Yes (prod) | Random string for JWT signing (required in production) |
-| `GEMINI_API_KEY` | No | Primary AI — free at aistudio.google.com/app/apikey |
-| `GROQ_API_KEY` | No | Free fallback AI — console.groq.com/keys |
-| `HUGGINGFACE_API_KEY` | No | Second fallback for AI |
-| `SYNC_ENCRYPTION_KEY` | No | 32-byte hex key for encrypting API keys at rest |
-| `SMTP_HOST` | No | SMTP server for briefing/alert emails |
-| `SMTP_PORT` | No | SMTP port (default 587) |
-| `SMTP_USER` | No | SMTP username |
-| `SMTP_PASS` | No | SMTP password |
-| `SMTP_FROM` | No | From address for emails |
+| Variable | Required | Purpose |
+|---|---|---|
+| `JWT_SECRET` | production | Token signing; startup fails in production if missing |
+| `GEMINI_API_KEY` | for AI | Primary provider — free at https://aistudio.google.com/app/apikey |
+| `GROQ_API_KEY` | optional | Free fallback when Gemini fails/rate-limits |
+| `GROQ_MODEL` | optional | Defaults to `llama-3.3-70b-versatile` |
+| `HUGGINGFACE_API_KEY` | optional | Secondary fallback proxy |
+| `SYNC_ENCRYPTION_KEY` | for sync | 64-char hex (`openssl rand -hex 32`); encrypts third-party API keys |
+| `DB_PATH` | optional | SQLite file (default `backend/reviewiq.db`) |
+| `FRONTEND_URL` | optional | CORS origin; unnecessary for same-origin dev proxy |
+| `SMTP_HOST/PORT/USER/PASS/SECURE/FROM` | optional | Briefing + alert email |
+| `LOG_LEVEL` | optional | `debug`, `info`, `warn`, `error` |
+| `NODE_ENV`, `PORT` | optional | Runtime defaults |
+
+Anything missing from `.env.example` should be added there.
 
 ## Deployment
 
-**One container serves everything** — the Express backend hosts the built frontend, so a single free-tier web service covers API + app.
+One container serves the API and the built app. The frontend calls relative `/api`, so no `VITE_API_URL` is needed for the single-container setup.
 
-### Docker
 ```bash
 docker build -t reviewiq .
 docker run -p 3001:3001 -e JWT_SECRET=change-me -e GEMINI_API_KEY=xxx -v reviewiq-data:/data reviewiq
-# App + API on http://localhost:3001
 ```
 
-### Render.com (free)
-1. Push this repo to GitHub
-2. Render → **New → Blueprint** → select the repo (uses `render.yaml`)
-3. Paste your free `GEMINI_API_KEY` when prompted — done
+Render: **New → Blueprint → select this repo** (`render.yaml`). Paste `GEMINI_API_KEY` when prompted.
 
-> ponytail note: free tiers without persistent disks reset SQLite on redeploy. Attach a disk/volume (Render paid, Fly.io free allowance) or point `DB_PATH` at managed storage for durable data.
+> **Data durability:** SQLite resets on redeploy without a persistent disk. Attach a volume or wait for the Postgres migration (Phase 1). Do not run pilots on free hosting without this.
 
-### Auto-Sync Reviews
+### About review sync
 
-1. Go to **Settings → Review Sync**
-2. Select Google or Yelp
-3. Enter your API key and Place/Business ID
-4. Reviews are synced automatically every hour (configurable)
-
-### Scheduled Briefings
-
-1. Go to **Settings → Briefings**
-2. Enable and set frequency (daily/weekly) and time
-3. Briefings are emailed to the business owner via SMTP
-
-### Sentiment Alerts
-
-1. Go to **Settings → Alerts**
-2. Enable and set the sentiment threshold (default: score ≤ 30)
-3. Add a Slack webhook URL and/or email recipient
-4. Alerts fire when new negative reviews are analyzed
+Google Places returns only a handful of reviews and Yelp Fusion returns a few excerpts; neither is a full export. Paste and CSV are the reliable ingestion paths. API sync is a convenience, labelled as limited in the UI.
 
 ## Testing
 
 ```bash
-# Frontend unit tests (Vitest)
-npm test
-
-# Backend integration tests (Node built-in test runner)
-npm run test:integration
-
-# Lint
 npm run lint
+npm test                 # frontend (Vitest, 67 tests)
+npm run test:integration # backend (node:test, 39 tests)
+npm run build
 ```
 
-## Project Structure
+CI runs all of the above on every push/PR.
+
+## Project structure
 
 ```
 backend/
-  server.js              # Express app (routes, crons, middleware)
-  db.js                  # SQLite schema + pool wrapper
-  routes/                # auth, reviews, analyses, gemini, sync, briefings, alerts
-  services/              # reviewSync, briefingService, alertService, crypto
-  middleware/             # logger, validation
-  test/                  # Backend integration + unit tests
-
+  server.js              # Express app, rate limits, crons, SPA serving
+  db.js                  # SQLite schema + pg-like pool wrapper
+  routes/                # auth, businesses, reviews, analyses, causes, ai, sync, briefings, alerts, notifications, feedback
+  services/              # AI client, cause engine, sample data, sync, briefings, alerts, crypto
+  test/                  # integration, regression and cause-engine tests
 src/
-  pages/                 # 13 page components (lazy-loaded)
-  components/            # Layout + UI + BusinessSwitcher
-  context/               # AuthContext + ReviewContext + ThemeContext
-  services/              # api.js, geminiService.js, unifiedAI.js
-  hooks/                 # useDebounce
-  test/                  # Frontend unit tests (Vitest)
+  pages/                 # lazy-loaded screens (Dashboard, Causes, Reviews, Replies…)
+  components/            # layout + UI primitives
+  context/               # auth, reviews, theme
+  services/              # api client, AI wrappers, exports, voice
+  test/
+docs/
+  AUDIT.md               # phase findings
+  MASTERPLAN.md          # v2 scope, rules, phases
+  internal/              # historical agent notes
 ```
 
 ## License

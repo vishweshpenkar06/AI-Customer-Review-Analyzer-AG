@@ -33,5 +33,5 @@ jobs:
       - name: Install backend dependencies
         run: cd backend && npm install
 
-      - name: Backend integration test
-        run: cd backend && node test/integration.test.js
+      - name: Backend tests
+        run: cd backend && npm run test:integration
