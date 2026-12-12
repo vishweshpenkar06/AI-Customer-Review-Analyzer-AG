@@ -29,7 +29,7 @@ ReviewIQ reads your Google / Booking / Yelp / Zomato reviews (pasted or CSV) and
 
 ## Stack
 
-React 19 + Vite 8 · Express 4 + better-sqlite3 (Postgres in Phase 1) · Gemini → Groq server-side fallback · JWT + bcrypt · Recharts · jsPDF.
+React 19 + Vite 8 · Express 4 + SQLite locally / Postgres via `DATABASE_URL` (Neon-ready) · Gemini → Groq server-side fallback · JWT + bcrypt · Recharts · jsPDF.
 
 ## Quick start
 
@@ -56,7 +56,8 @@ AI keys are **server-side only** — users never enter a key. Without a key the 
 | `GROQ_MODEL` | optional | Defaults to `llama-3.3-70b-versatile` |
 | `HUGGINGFACE_API_KEY` | optional | Secondary fallback proxy |
 | `SYNC_ENCRYPTION_KEY` | for sync | 64-char hex (`openssl rand -hex 32`); encrypts third-party API keys |
-| `DB_PATH` | optional | SQLite file (default `backend/reviewiq.db`) |
+| `DB_PATH` | optional | SQLite file (default `backend/reviewiq.db`); ignored when `DATABASE_URL` is set |
+| `DATABASE_URL` | production | Postgres connection string (e.g. Neon). Migrations run automatically on first query |
 | `FRONTEND_URL` | optional | CORS origin; unnecessary for same-origin dev proxy |
 | `SMTP_HOST/PORT/USER/PASS/SECURE/FROM` | optional | Briefing + alert email |
 | `LOG_LEVEL` | optional | `debug`, `info`, `warn`, `error` |
@@ -75,7 +76,7 @@ docker run -p 3001:3001 -e JWT_SECRET=change-me -e GEMINI_API_KEY=xxx -v reviewi
 
 Render: **New → Blueprint → select this repo** (`render.yaml`). Paste `GEMINI_API_KEY` when prompted.
 
-> **Data durability:** SQLite resets on redeploy without a persistent disk. Attach a volume or wait for the Postgres migration (Phase 1). Do not run pilots on free hosting without this.
+> **Data durability:** set `DATABASE_URL` to Neon Postgres for production so data survives redeploys. Without it, SQLite needs a persistent disk. Do not run pilots on free hosting without one of these.
 
 ### About review sync
 
@@ -86,7 +87,7 @@ Google Places returns only a handful of reviews and Yelp Fusion returns a few ex
 ```bash
 npm run lint
 npm test                 # frontend (Vitest, 67 tests)
-npm run test:integration # backend (node:test, 39 tests)
+npm run test:integration # backend (node:test, 43 tests; also runs on Postgres in CI)
 npm run build
 ```
 

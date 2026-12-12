@@ -5,7 +5,7 @@ import { useTheme } from '../hooks/useTheme';
 import { getActiveProvider } from '../services/geminiService';
 import { FREE_MODELS } from '../services/huggingface';
 import { Modal } from '../components/UI/Modal';
-import { syncAPI, businessesAPI, briefingsAPI, alertsAPI, feedbackAPI } from '../services/api';
+import { syncAPI, businessesAPI, briefingsAPI, alertsAPI, feedbackAPI, authAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
 const INDUSTRIES = ['Restaurant & Café', 'Hotel & Hospitality', 'Retail', 'E-commerce', 'Health & Beauty', 'Fitness & Gym', 'Healthcare & Clinic', 'Services', 'Other'];
@@ -23,6 +23,10 @@ export default function Settings() {
     location: user?.location || '',
   });
   const [deleteModal, setDeleteModal] = useState(false);
+  const [myBusinesses, setMyBusinesses] = useState([]);
+  const [accountModal, setAccountModal] = useState(false);
+  const [accountPassword, setAccountPassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackType, setFeedbackType] = useState('general');
@@ -89,6 +93,12 @@ export default function Settings() {
     }
   }, [tab]);
 
+  useEffect(() => {
+    businessesAPI.list()
+      .then(({ businesses }) => setMyBusinesses(businesses || []))
+      .catch(() => {});
+  }, []);
+
   const saveProfile = async () => {
     setSaving(true);
     try {
@@ -106,6 +116,41 @@ export default function Settings() {
       toast.success('All data deleted.');
     } catch (err) {
       toast.error(err.message || 'Failed to delete data.');
+    }
+  };
+
+  const switchActiveBusiness = (id) => {
+    localStorage.setItem('reviewiq_business_id', id);
+    toast.success('Business switched. Reloading…');
+    setTimeout(() => window.location.reload(), 500);
+  };
+
+  const handleExportAccount = async () => {
+    try {
+      const data = await authAPI.exportData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ReviewIQ_MyData_${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('Your data export is downloading.');
+    } catch (err) {
+      toast.error(err.message || 'Failed to export your data');
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeletingAccount(true);
+    try {
+      await authAPI.deleteAccount(accountPassword);
+      localStorage.removeItem('reviewiq_token');
+      localStorage.removeItem('reviewiq_business_id');
+      window.location.href = '/login';
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete account');
+      setDeletingAccount(false);
     }
   };
 
@@ -247,6 +292,15 @@ export default function Settings() {
                 value={profile.businessName}
                 onChange={e => setProfile({ ...profile, businessName: e.target.value })}/>
             </div>
+            {myBusinesses.length > 1 && (
+              <div className="form-group">
+                <label className="form-label">Active business</label>
+                <select className="form-select" value={localStorage.getItem('reviewiq_business_id') || myBusinesses[0]?.id || ''}
+                  onChange={e => switchActiveBusiness(e.target.value)}>
+                  {myBusinesses.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
+            )}
             <div className="form-group">
               <label className="form-label">Industry</label>
               <select className="form-select" value={profile.industry}
@@ -651,8 +705,8 @@ export default function Settings() {
                   ))}
                 </div>
                 <button className="btn btn-primary" style={{ width: '100%' }}
-                  onClick={() => { toast('Stripe payments coming in Phase 2! 🎉', { icon: 'ℹ️' }); updateUser({ subscriptionTier: 'pro' }); }}>
-                  Upgrade to Pro (demo)
+                  onClick={() => toast('Pro is not sold yet. Send us feedback in Profile to register interest.', { icon: 'ℹ️' })}>
+                  Register interest
                 </button>
               </div>
             </>
@@ -804,7 +858,14 @@ export default function Settings() {
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
             These actions are permanent and cannot be undone.
           </p>
-          <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(244,63,94,0.2)', background: 'var(--danger-bg)' }}>
+          <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-elevated)', marginBottom: '12px' }}>
+            <h4 style={{ marginBottom: '6px', fontSize: '0.95rem' }}>Export my data</h4>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
+              Download a complete copy of your account and business data as JSON.
+            </p>
+            <button className="btn btn-secondary" onClick={handleExportAccount}>Export my data</button>
+          </div>
+          <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(244,63,94,0.2)', background: 'var(--danger-bg)', marginBottom: '12px' }}>
             <h4 style={{ marginBottom: '6px', fontSize: '0.95rem' }}>Delete all data</h4>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
               This will permanently delete all your reviews, analyses, responses, and reports. Your account will remain.
@@ -813,8 +874,31 @@ export default function Settings() {
               Delete All Data
             </button>
           </div>
+          <div style={{ padding: '20px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(244,63,94,0.2)', background: 'var(--danger-bg)' }}>
+            <h4 style={{ marginBottom: '6px', fontSize: '0.95rem' }}>Delete my account</h4>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
+              Permanently delete your account and every business you own. This cannot be undone.
+            </p>
+            <button className="btn btn-danger" onClick={() => setAccountModal(true)}>
+              Delete My Account
+            </button>
+          </div>
         </div>
       )}
+
+      <Modal open={accountModal} onClose={() => setAccountModal(false)} title="Delete your account" width={400}>
+        <p style={{ color: 'var(--text-secondary)', marginBottom: '14px' }}>
+          Enter your password to permanently delete your account. Consider exporting your data first.
+        </p>
+        <input type="password" className="form-input" placeholder="Your password"
+          value={accountPassword} onChange={e => setAccountPassword(e.target.value)} style={{ marginBottom: '18px' }}/>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button className="btn btn-danger" style={{ flex: 1 }} onClick={handleDeleteAccount} disabled={deletingAccount || !accountPassword}>
+            {deletingAccount ? 'Deleting…' : 'Delete forever'}
+          </button>
+          <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setAccountModal(false)}>Cancel</button>
+        </div>
+      </Modal>
 
       <Modal open={deleteModal} onClose={() => setDeleteModal(false)} title="Confirm deletion" width={400}>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '20px' }}>

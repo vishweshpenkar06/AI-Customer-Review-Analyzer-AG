@@ -45,21 +45,17 @@ async function fetchGoogleReviews(apiKey, placeId) {
 }
 
 // Upsert reviews using external_id for dedup (NULL external_ids always insert — manual reviews)
-function upsertReviews(db, businessId, reviews) {
-  const insert = db.prepare(`
-    INSERT OR IGNORE INTO reviews (business_id, raw_text, source, author_name, star_rating, review_date, external_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
+async function upsertReviews(businessId, reviews) {
   let added = 0;
-  const run = db.transaction((revs) => {
-    for (const r of revs) {
-      const result = insert.run(
-        businessId, r.rawText, r.source, r.authorName, r.starRating, r.reviewDate, r.externalId
-      );
-      added += result.changes;
-    }
-  });
-  run(reviews);
+  for (const r of reviews) {
+    const { rows } = await pool.query(`
+      INSERT INTO reviews (business_id, raw_text, source, author_name, star_rating, review_date, external_id)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      ON CONFLICT (business_id, source, external_id) DO NOTHING
+      RETURNING id
+    `, [businessId, r.rawText, r.source, r.authorName, r.starRating, r.reviewDate, r.externalId]);
+    if (rows.length) added += 1;
+  }
   return added;
 }
 
@@ -87,10 +83,7 @@ export async function syncBusiness(businessId) {
     errors.push(`${config.platform}: ${err.message}`);
   }
 
-  // ponytail: import db directly for transaction support — pool.query wrapper
-  // doesn't expose the raw better-sqlite3 instance needed for .transaction().
-  const dbMod = await import('../db.js');
-  const added = upsertReviews(dbMod.default, businessId, reviews);
+  const added = await upsertReviews(businessId, reviews);
 
   await pool.query(
     'UPDATE sync_config SET last_sync_at = datetime("now"), updated_at = datetime("now") WHERE id = $1',

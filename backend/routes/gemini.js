@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { authenticate } from './auth.js';
+import { validateBody } from '../middleware/validate.js';
+import { schemas } from '../schemas.js';
 import { callGemini, cleanJSON } from '../services/geminiClient.js';
 
 const router = Router();
 
 // Agent 1: Batch Analysis
-router.post('/analyze', authenticate, async (req, res) => {
+router.post('/analyze', authenticate, validateBody(schemas.geminiAnalyze), async (req, res) => {
   try {
     const { reviews, industry } = req.body;
     if (!Array.isArray(reviews) || reviews.length === 0) {
@@ -36,7 +38,7 @@ router.post('/analyze', authenticate, async (req, res) => {
 });
 
 // Agent 2: Executive Briefing
-router.post('/briefing', authenticate, async (req, res) => {
+router.post('/briefing', authenticate, validateBody(schemas.geminiBriefing), async (req, res) => {
   try {
     const { stats, recentReviews } = req.body;
 
@@ -58,7 +60,7 @@ router.post('/briefing', authenticate, async (req, res) => {
 });
 
 // Agent 3: Response Drafter
-router.post('/draft', authenticate, async (req, res) => {
+router.post('/draft', authenticate, validateBody(schemas.geminiDraft), async (req, res) => {
   try {
     const { reviewText, tone, businessName } = req.body;
 
@@ -77,7 +79,7 @@ router.post('/draft', authenticate, async (req, res) => {
 });
 
 // Agent 4: Oracle Chat
-router.post('/chat', authenticate, async (req, res) => {
+router.post('/chat', authenticate, validateBody(schemas.geminiChat), async (req, res) => {
   try {
     const { query, reviews, chatHistory } = req.body;
 
@@ -105,7 +107,7 @@ router.post('/chat', authenticate, async (req, res) => {
 });
 
 // Agent 5: Custom Analysis
-router.post('/custom', authenticate, async (req, res) => {
+router.post('/custom', authenticate, validateBody(schemas.geminiCustom), async (req, res) => {
   try {
     const { reviewText, template, industry } = req.body;
 
@@ -127,7 +129,7 @@ router.post('/custom', authenticate, async (req, res) => {
 });
 
 // Agent 6: Action Plan — prescriptive to-dos from negative feedback
-router.post('/recommendations', authenticate, async (req, res) => {
+router.post('/recommendations', authenticate, validateBody(schemas.geminiRecommendations), async (req, res) => {
   try {
     const { stats, negativeReviews } = req.body;
     if (!Array.isArray(negativeReviews)) {

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { authenticate } from './auth.js';
 import { pool } from '../db.js';
+import { validateBody } from '../middleware/validate.js';
+import { schemas } from '../schemas.js';
 import { runBriefings } from '../services/briefingService.js';
 
 const router = Router();
@@ -21,7 +23,7 @@ router.get('/config', authenticate, async (req, res) => {
 });
 
 // Save briefing config
-router.post('/config', authenticate, async (req, res) => {
+router.post('/config', authenticate, validateBody(schemas.briefingConfig), async (req, res) => {
   try {
     const { businessId, enabled, frequency, timeOfDay, dayOfWeek, emailTo } = req.body;
     if (!businessId) return res.status(400).json({ error: 'businessId is required' });

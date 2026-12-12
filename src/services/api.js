@@ -14,6 +14,7 @@ function readCookie(name) {
 async function apiFetch(endpoint, options = {}) {
   const token = localStorage.getItem('reviewiq_token');
   const csrf = readCookie('csrf');
+  const activeBusiness = localStorage.getItem('reviewiq_business_id');
   
   const res = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
@@ -21,6 +22,7 @@ async function apiFetch(endpoint, options = {}) {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+      ...(activeBusiness ? { 'X-Business-Id': activeBusiness } : {}),
       ...options.headers,
     },
     credentials: 'include',
@@ -43,6 +45,8 @@ export const authAPI = {
   update: (data) => apiFetch('/auth/me', { method: 'PUT', body: JSON.stringify(data) }),
   forgotPassword: (email) => apiFetch('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) }),
   resetPassword: (token, password) => apiFetch('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword: password }) }),
+  exportData: () => apiFetch('/auth/export'),
+  deleteAccount: (password) => apiFetch('/auth/account', { method: 'DELETE', body: JSON.stringify({ password }) }),
 };
 
 // Reviews API

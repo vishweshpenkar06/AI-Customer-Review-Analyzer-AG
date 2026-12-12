@@ -1,6 +1,6 @@
 // Sample review seeds for the demo. Reviews and analyses are deterministic, so a
 // new business can see a populated dashboard with no AI key (Phase 1 gate).
-import db, { pool } from '../db.js';
+import { pool } from '../db.js';
 
 const THEME_LABELS = {
   noise: 'Noise', cleanliness: 'Cleanliness', staff: 'Staff', check_in: 'Check-in',
@@ -214,63 +214,57 @@ export async function loadSampleReviews(businessId, type = 'hotel') {
   if (existing[0].c > 0) return { added: 0, total: Number(existing[0].c), existing: true };
 
   const reviews = buildSampleReviews(type);
-  const insertReview = db.prepare(`
-    INSERT OR IGNORE INTO reviews
-      (business_id, raw_text, source, author_name, star_rating, review_date, external_id, is_sample)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-    RETURNING id
-  `);
-  const insertAnalysis = db.prepare(`
-    INSERT INTO ai_analyses (review_id, business_id, sentiment_score, sentiment_label, themes, emotions)
-    VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT (review_id) DO UPDATE SET
-      sentiment_score = excluded.sentiment_score,
-      sentiment_label = excluded.sentiment_label,
-      themes = excluded.themes,
-      emotions = excluded.emotions
-  `);
-  const insertV2Analysis = db.prepare(`
-    INSERT INTO review_analyses
-      (review_id, business_id, overall, score, language, urgent, urgent_reason, needs_reply, prompt_version, model)
-    VALUES (?, ?, ?, ?, 'en', ?, ?, ?, 1, 'sample')
-    ON CONFLICT (review_id) DO UPDATE SET
-      overall = excluded.overall, score = excluded.score, urgent = excluded.urgent,
-      urgent_reason = excluded.urgent_reason, needs_reply = excluded.needs_reply, model = excluded.model
-  `);
-  const insertAspect = db.prepare(`
-    INSERT INTO review_aspects (review_id, business_id, aspect, mood, severity, evidence, owner_can_fix)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
 
   let added = 0;
-  const insertAll = db.transaction(() => {
-    for (const review of reviews) {
-      const row = insertReview.get(
-        businessId, review.rawText, review.source, review.authorName,
-        review.starRating, review.reviewDate, review.externalId
-      );
-      if (!row) continue;
-      added += 1;
-      insertAnalysis.run(
-        row.id, businessId, review.sentimentScore, review.sentimentLabel,
-        JSON.stringify([review.theme]), JSON.stringify(review.emotions)
-      );
+  for (const review of reviews) {
+    const { rows: inserted } = await pool.query(`
+      INSERT INTO reviews
+        (business_id, raw_text, source, author_name, star_rating, review_date, external_id, is_sample)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, 1)
+      ON CONFLICT (business_id, source, external_id) DO NOTHING
+      RETURNING id
+    `, [businessId, review.rawText, review.source, review.authorName, review.starRating, review.reviewDate, review.externalId]);
+    if (!inserted.length) continue;
+    added += 1;
+    const reviewId = inserted[0].id;
 
-      const overall = review.starRating >= 4 ? 'happy' : review.starRating === 3 ? 'mixed' : 'unhappy';
-      insertV2Analysis.run(
-        row.id, businessId, overall, review.sentimentScore,
-        review.urgent ? 1 : 0, review.urgent ? 'Safety or hygiene concern' : null,
-        review.starRating <= 3 ? 1 : 0
-      );
-      const mood = review.starRating >= 4 ? 'positive' : review.starRating === 3 ? 'neutral' : 'negative';
-      const severity = review.starRating <= 1 ? 3 : review.starRating === 2 ? 2 : 1;
-      insertAspect.run(
-        row.id, businessId, review.aspectTag, mood, severity,
-        review.rawText.slice(0, 140), review.ownerCanFix ? 1 : 0
-      );
-    }
-  });
-  insertAll();
+    await pool.query(`
+      INSERT INTO ai_analyses (review_id, business_id, sentiment_score, sentiment_label, themes, emotions)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      ON CONFLICT (review_id) DO UPDATE SET
+        sentiment_score = excluded.sentiment_score,
+        sentiment_label = excluded.sentiment_label,
+        themes = excluded.themes,
+        emotions = excluded.emotions
+    `, [
+      reviewId, businessId, review.sentimentScore, review.sentimentLabel,
+      JSON.stringify([review.theme]), JSON.stringify(review.emotions),
+    ]);
+
+    const overall = review.starRating >= 4 ? 'happy' : review.starRating === 3 ? 'mixed' : 'unhappy';
+    await pool.query(`
+      INSERT INTO review_analyses
+        (review_id, business_id, overall, score, language, urgent, urgent_reason, needs_reply, prompt_version, model)
+      VALUES ($1, $2, $3, $4, 'en', $5, $6, $7, 1, 'sample')
+      ON CONFLICT (review_id) DO UPDATE SET
+        overall = excluded.overall, score = excluded.score, urgent = excluded.urgent,
+        urgent_reason = excluded.urgent_reason, needs_reply = excluded.needs_reply, model = excluded.model
+    `, [
+      reviewId, businessId, overall, review.sentimentScore,
+      review.urgent ? 1 : 0, review.urgent ? 'Safety or hygiene concern' : null,
+      review.starRating <= 3 ? 1 : 0,
+    ]);
+
+    const mood = review.starRating >= 4 ? 'positive' : review.starRating === 3 ? 'neutral' : 'negative';
+    const severity = review.starRating <= 1 ? 3 : review.starRating === 2 ? 2 : 1;
+    await pool.query(`
+      INSERT INTO review_aspects (review_id, business_id, aspect, mood, severity, evidence, owner_can_fix)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `, [
+      reviewId, businessId, review.aspectTag, mood, severity,
+      review.rawText.slice(0, 140), review.ownerCanFix ? 1 : 0,
+    ]);
+  }
 
   return { added, total: added, existing: false };
 }

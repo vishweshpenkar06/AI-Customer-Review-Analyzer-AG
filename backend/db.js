@@ -1,6 +1,8 @@
 import Database from 'better-sqlite3';
+import pg from 'pg';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { readFileSync, readdirSync } from 'fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -269,34 +271,108 @@ function ensureTables() {
   _initialized = true;
 }
 
+// --- Dual-mode pool -------------------------------------------------------
+// SQLite remains the zero-config default (local dev + tests). When
+// DATABASE_URL is set, the same $n-placeholder SQL runs against Postgres
+// (Neon) with the small dialect translations below.
+export const isPostgres = Boolean(process.env.DATABASE_URL);
+
+let _pgPool = null;
+function getPgPool() {
+  if (!_pgPool) {
+    _pgPool = new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 5,
+      ssl: process.env.PGSSLMODE === 'require' ? { rejectUnauthorized: false } : undefined,
+    });
+  }
+  return _pgPool;
+}
+
+let _pgMigrationPromise = null;
+async function ensurePgMigrations() {
+  if (_pgMigrationPromise) return _pgMigrationPromise;
+  _pgMigrationPromise = (async () => {
+    const pool = getPgPool();
+    await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      id TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT now())`);
+    const dir = join(__dirname, 'migrations');
+    const files = readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
+    for (const file of files) {
+      const { rows } = await pool.query('SELECT id FROM schema_migrations WHERE id = $1', [file]);
+      if (rows.length) continue;
+      await pool.query(readFileSync(join(dir, file), 'utf8'));
+      await pool.query('INSERT INTO schema_migrations (id) VALUES ($1)', [file]);
+    }
+  })();
+  return _pgMigrationPromise;
+}
+
+// SQLite date helpers used across routes, translated for Postgres.
+export function toPostgres(sql) {
+  return sql
+    .replace(/datetime\('now',\s*'([+-])(\d+)\s+(day|days|hour|hours)'\)/gi, "(NOW() + INTERVAL '$1$2 $3')")
+    .replace(/date\('now',\s*'([+-]?\d+)\s+(day|days)'\)/gi, "(CURRENT_DATE + INTERVAL '$1 $2')")
+    .replace(/date\('now',\s*\$(\d+)\)/g, (m, n) => `(CURRENT_DATE + $${n}::interval)`)
+    .replace(/datetime\("now"\)/g, 'NOW()')
+    .replace(/datetime\('now'\)/g, 'NOW()')
+    .replace(/date\('now'\)/g, 'CURRENT_DATE')
+    .replace(/enabled\s*=\s*NOT\s+enabled/gi, 'enabled = CASE WHEN enabled = 1 THEN 0 ELSE 1 END')
+    .replace(/=\s*FALSE\b/g, '= 0')
+    .replace(/=\s*TRUE\b/g, '= 1');
+}
+
+function normalizePgRow(row) {
+  const out = {};
+  for (const [key, value] of Object.entries(row)) {
+    out[key] = value instanceof Date ? value.toISOString() : value;
+  }
+  return out;
+}
+
+async function pgQuery(sql, params = []) {
+  await ensurePgMigrations();
+  const translated = toPostgres(sql);
+  const used = [...translated.matchAll(/\$(\d+)/g)].map(m => Number(m[1]));
+  const max = used.length ? Math.max(...used) : 0;
+  const values = Array.from({ length: max }, (_, i) => {
+    const v = params[i];
+    return typeof v === 'boolean' ? (v ? 1 : 0) : v;
+  });
+  const result = await getPgPool().query(translated, values);
+  return { rows: result.rows.map(normalizePgRow), rowCount: result.rowCount ?? result.rows.length };
+}
+
+function sqliteQuery(sql, params = []) {
+  ensureTables();
+  const db = getDb();
+
+  // $1-style placeholders are natively valid SQLite NAMED parameters, so the SQL
+  // passes through untouched and we bind by number. This keeps rereferences
+  // ($n used twice in upserts/INSERT..SELECT) correct — plain ? conversion broke them.
+  const used = new Set([...sql.matchAll(/\$(\d+)/g)].map(m => m[1]));
+  const bind = {};
+  params.forEach((v, i) => {
+    if (!used.has(String(i + 1))) return;
+    // better-sqlite3 cannot bind booleans; SQLite stores them as 0/1
+    bind[String(i + 1)] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+  });
+
+  // Check if it's a SELECT query or has RETURNING (need to get rows back)
+  const upperSql = sql.trim().toUpperCase();
+  const needsRows = upperSql.startsWith('SELECT') || upperSql.startsWith('WITH') || upperSql.includes('RETURNING');
+  if (needsRows) {
+    const rows = db.prepare(sql).all(bind);
+    return { rows, rowCount: rows.length };
+  } else {
+    const result = db.prepare(sql).run(bind);
+    return { rows: [], rowCount: result.changes };
+  }
+}
+
 // Wrapper to match pg pool interface — lazily initializes DB + tables on first query
 export const pool = {
-  query: (sql, params = []) => {
-    ensureTables();
-    const db = getDb();
-
-    // $1-style placeholders are natively valid SQLite NAMED parameters, so the SQL
-    // passes through untouched and we bind by number. This keeps rereferences
-    // ($n used twice in upserts/INSERT..SELECT) correct — plain ? conversion broke them.
-    const used = new Set([...sql.matchAll(/\$(\d+)/g)].map(m => m[1]));
-    const bind = {};
-    params.forEach((v, i) => {
-      if (!used.has(String(i + 1))) return;
-      // better-sqlite3 cannot bind booleans; SQLite stores them as 0/1
-      bind[String(i + 1)] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
-    });
-
-    // Check if it's a SELECT query or has RETURNING (need to get rows back)
-    const upperSql = sql.trim().toUpperCase();
-    const needsRows = upperSql.startsWith('SELECT') || upperSql.startsWith('WITH') || upperSql.includes('RETURNING');
-    if (needsRows) {
-      const rows = db.prepare(sql).all(bind);
-      return { rows, rowCount: rows.length };
-    } else {
-      const result = db.prepare(sql).run(bind);
-      return { rows: [], rowCount: result.changes };
-    }
-  }
+  query: (sql, params = []) => isPostgres ? pgQuery(sql, params) : sqliteQuery(sql, params),
 };
 
 export default {

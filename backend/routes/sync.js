@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { authenticate } from './auth.js';
 import { pool } from '../db.js';
+import { validateBody } from '../middleware/validate.js';
+import { schemas } from '../schemas.js';
 import { syncBusiness } from '../services/reviewSync.js';
 import { encrypt } from '../services/crypto.js';
 
@@ -24,7 +26,7 @@ router.get('/config', authenticate, async (req, res) => {
 });
 
 // Create or update sync config
-router.post('/config', authenticate, async (req, res) => {
+router.post('/config', authenticate, validateBody(schemas.syncConfig), async (req, res) => {
   try {
     const { businessId, platform, apiKey, externalId, syncIntervalMinutes } = req.body;
     if (!businessId || !platform || !apiKey || !externalId) {

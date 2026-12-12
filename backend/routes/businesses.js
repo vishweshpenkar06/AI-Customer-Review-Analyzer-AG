@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
+import { validateBody } from '../middleware/validate.js';
+import { schemas } from '../schemas.js';
 import { authenticate } from './auth.js';
 import { loadSampleReviews, removeSampleReviews, sampleTypeForIndustry } from '../services/sampleData.js';
 
@@ -34,7 +36,7 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Create a new business
-router.post('/', authenticate, async (req, res) => {
+router.post('/', authenticate, validateBody(schemas.businessCreate), async (req, res) => {
   try {
     const { name, industry, location } = req.body;
     if (!name) return res.status(400).json({ error: 'Business name is required' });
@@ -63,7 +65,7 @@ router.post('/', authenticate, async (req, res) => {
 });
 
 // Update business
-router.put('/:id', authenticate, async (req, res) => {
+router.put('/:id', authenticate, validateBody(schemas.businessUpdate), async (req, res) => {
   try {
     const { id } = req.params;
     const { name, industry, location } = req.body;
@@ -130,7 +132,7 @@ router.get('/:id/members', authenticate, async (req, res) => {
 });
 
 // Invite member to business
-router.post('/:id/invite', authenticate, async (req, res) => {
+router.post('/:id/invite', authenticate, validateBody(schemas.invite), async (req, res) => {
   try {
     const { id } = req.params;
     const { email, role } = req.body;
@@ -183,7 +185,7 @@ router.post('/:id/invite', authenticate, async (req, res) => {
 });
 
 // Update member role
-router.put('/:id/members/:userId', authenticate, async (req, res) => {
+router.put('/:id/members/:userId', authenticate, validateBody(schemas.memberRole), async (req, res) => {
   try {
     const { id, userId } = req.params;
     const { role } = req.body;

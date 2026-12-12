@@ -250,6 +250,81 @@ describe('fixed-bug regressions', () => {
     assert.equal(res.status, 403);
   });
 
+  it('PUT /auth/me cannot set subscriptionTier from the client', async () => {
+    const { status, data } = await api('PUT', '/api/auth/me', { subscriptionTier: 'pro' });
+    assert.equal(status, 200);
+    assert.equal(data.user.subscriptionTier, 'free');
+  });
+
+  it('GET /auth/export returns account data without the password hash', async () => {
+    const { status, data } = await api('GET', '/api/auth/export');
+    assert.equal(status, 200);
+    assert.equal(data.user.email, 'regress@test.com');
+    assert.ok(Array.isArray(data.reviews));
+    assert.ok(Array.isArray(data.businesses));
+    assert.ok(!JSON.stringify(data).includes('password_hash'));
+  });
+
+  it('X-Business-Id scopes reviews to a member business', async () => {
+    const biz = await api('POST', '/api/businesses', { name: 'Second Biz' });
+    const secondId = biz.data.business.id;
+
+    const headers = { 'Content-Type': 'application/json', Cookie: `${cookie}; csrf=${csrf}`, 'X-CSRF-Token': csrf, 'X-Business-Id': secondId };
+    const addedRes = await fetch(`${baseUrl}/api/reviews`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ reviews: [{ rawText: 'Scoped review for second business.', starRating: 4 }] }),
+    });
+    assert.equal(addedRes.status, 200);
+    const added = await addedRes.json();
+    assert.equal(added.reviews.length, 1);
+
+    const scopedRes = await fetch(`${baseUrl}/api/reviews`, { headers: { Cookie: `${cookie}; csrf=${csrf}`, 'X-Business-Id': secondId } });
+    const scoped = await scopedRes.json();
+    assert.ok(scoped.reviews.some(r => r.rawText.includes('Scoped review')));
+
+    const unscoped = await api('GET', '/api/reviews');
+    assert.ok(!unscoped.data.reviews.some(r => r.rawText.includes('Scoped review')), 'default business must not leak scoped reviews');
+  });
+
+  it('DELETE /auth/account requires the password and removes the user', async () => {
+    const jar = { cookie: '', csrf: '' };
+    async function raw(method, path, body, useJar = true) {
+      const headers = { 'Content-Type': 'application/json' };
+      const parts = [jar.cookie, jar.csrf ? `csrf=${jar.csrf}` : ''].filter(Boolean).join('; ');
+      if (useJar && parts) headers.Cookie = parts;
+      if (useJar && jar.csrf) headers['X-CSRF-Token'] = jar.csrf;
+      const res = await fetch(`${baseUrl}${path}`, {
+        method, headers, body: body ? JSON.stringify(body) : undefined, redirect: 'manual',
+      });
+      const setCookies = res.headers.getSetCookie?.() || [res.headers.get('set-cookie')].filter(Boolean);
+      for (const rawCookie of setCookies) {
+        const pair = rawCookie.split(';')[0];
+        const eq = pair.indexOf('=');
+        const name = pair.slice(0, eq);
+        const value = pair.slice(eq + 1);
+        if (name === 'token') jar.cookie = `token=${value}`;
+        if (name === 'csrf') jar.csrf = value;
+      }
+      return { status: res.status, data: await res.json().catch(() => ({})) };
+    }
+
+    const signup = await raw('POST', '/api/auth/signup', {
+      email: 'victim@test.com', password: 'VictimPass123!', businessName: 'Victim Biz',
+    });
+    assert.equal(signup.status, 200);
+
+    const wrong = await raw('DELETE', '/api/auth/account', { password: 'wrong-password' });
+    assert.equal(wrong.status, 401);
+
+    const deleted = await raw('DELETE', '/api/auth/account', { password: 'VictimPass123!' });
+    assert.equal(deleted.status, 200);
+
+    const login = await raw('POST', '/api/auth/login', {
+      email: 'victim@test.com', password: 'VictimPass123!',
+    }, false);
+    assert.equal(login.status, 401);
+  });
+
   it('DELETE /reviews clears derived chat and notification data', async () => {
     await pool.query(
       'INSERT INTO chat_history (business_id, role, text) VALUES ($1, $2, $3)',
@@ -265,7 +340,7 @@ describe('fixed-bug regressions', () => {
 
     const chat = await pool.query('SELECT COUNT(*) AS c FROM chat_history WHERE business_id = $1', [businessId]);
     const notifs = await pool.query('SELECT COUNT(*) AS c FROM notifications WHERE business_id = $1', [businessId]);
-    assert.equal(chat.rows[0].c, 0);
-    assert.equal(notifs.rows[0].c, 0);
+    assert.equal(Number(chat.rows[0].c), 0);
+    assert.equal(Number(notifs.rows[0].c), 0);
   });
 });

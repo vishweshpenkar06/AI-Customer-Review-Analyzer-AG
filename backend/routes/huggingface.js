@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from './auth.js';
+import { validateBody } from '../middleware/validate.js';
+import { schemas } from '../schemas.js';
 
 const router = Router();
 
@@ -7,7 +9,7 @@ const HF_API_URL = 'https://router.huggingface.co/v1/chat/completions';
 const HF_API_KEY = process.env.HUGGINGFACE_API_KEY;
 
 // Proxy HuggingFace requests — keeps the API key server-side only
-router.post('/chat', authenticate, async (req, res) => {
+router.post('/chat', authenticate, validateBody(schemas.hfChat), async (req, res) => {
   try {
     const { model, messages, temperature, max_tokens, systemPrompt } = req.body;
     if (!model || !messages) {

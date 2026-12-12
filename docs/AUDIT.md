@@ -73,13 +73,14 @@ Fixed in this pass:
 - Demo data: `POST/DELETE /businesses/:id/sample` seeds reviews **and** analyses (no AI key needed).
 - Feedback: `POST /feedback` + Settings form, stored in `feedback`.
 - Cause Engine (Phase 2): aspect taxonomy, zod-validated AI output with verbatim-evidence checks, deterministic no-key fallback, `ai_jobs` progress, cause aggregation (impact/trend/share/quotes), fix generation + status + baseline, `/home` payload, `/causes` screen.
+- Sprint 1 foundations: dual-mode SQLite/Postgres pool (`DATABASE_URL` switches to Neon-ready Postgres with migrations; suite passes on both), Zod body validation on mutation routes, active-business header + switcher, account export/delete, client tier control removed.
 - Quota: free businesses are capped at 150 analyzed reviews/month (usage table).
 
 Open / deferred:
 
 - **SQLite on free hosting**: data is lost on redeploy without a disk (masterplan P1). Blocked on a Postgres/Neon URL.
 - zod request-body validation exists only on new routes (fixes) and AI output; legacy routes still use manual checks.
-- `PUT /auth/me` accepts `subscriptionTier` from the client — demo self-upgrade, must be removed before real billing.
+- `subscriptionTier` is no longer client-writable (fixed).
 - Password reset has no email delivery in production (token only logged in dev).
 - Login has no per-account lockout beyond the shared IP rate limit.
 - `xlsx` has an unfixed upstream advisory (prototype pollution / ReDoS). This app only writes spreadsheets, never parses untrusted `.xlsx`; accepted risk, documented in `DECISIONS.md`.
@@ -121,7 +122,7 @@ Still stale / duplicated:
 
 | Item | Status |
 |---|---|
-| P1 Postgres / durable data | Not started (needs Neon URL) |
+| P1 Postgres / durable data | Code + migrations + CI done; production cutover needs the owner’s Neon `DATABASE_URL` |
 | P2 Server-side AI keys | Already true; README corrected |
 | P3 Reduce to 6 screens | Partial: mobile bottom nav + Causes screen; old screens still routed |
 | P4 Honest ingestion | Paste + CSV + manual + sample exist; CSV limited to `.csv` |
@@ -145,4 +146,4 @@ Still stale / duplicated:
 - [x] Design-system + mobile navigation pass (Phase 3 partial): tokens, shell, 360px screens, dark mode.
 - [x] Lint, unit, integration and build green.
 
-Next: Phase 1 remainder — Postgres (needs `DATABASE_URL`), request zod across legacy routes, reply quotas, Sentry/PostHog, “try sample without signup”. Then finish Phase 3 screens (Home, Reviews, Replies, Report) and Phase 4 retention.
+Next: supply Neon `DATABASE_URL` for production cutover; then finish Phase 3 screens (Home, Reviews, Replies, Report), reply persistence/quotas, digest/alerts retention (Phase 4), and observability (Phase 5).

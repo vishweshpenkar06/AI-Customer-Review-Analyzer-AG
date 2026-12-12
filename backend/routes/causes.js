@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import db, { pool } from '../db.js';
+import { pool } from '../db.js';
 import { authenticate } from './auth.js';
 import {
   PROMPT_VERSION, aggregateCauses, analyzeReviewBatch, generateFixes, headlineFor,
@@ -49,39 +49,32 @@ async function aspectRows(businessId, days) {
 }
 
 async function writeAnalyses(analyses, businessId) {
-  const upsertAnalysis = db.prepare(`
-    INSERT INTO review_analyses
-      (review_id, business_id, overall, score, language, urgent, urgent_reason, needs_reply, prompt_version, model)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT (review_id) DO UPDATE SET
-      overall = excluded.overall, score = excluded.score, language = excluded.language,
-      urgent = excluded.urgent, urgent_reason = excluded.urgent_reason,
-      needs_reply = excluded.needs_reply, prompt_version = excluded.prompt_version,
-      model = excluded.model, analyzed_at = datetime('now')
-  `);
-  const clearAspects = db.prepare('DELETE FROM review_aspects WHERE review_id = ?');
-  const insertAspect = db.prepare(`
-    INSERT INTO review_aspects (review_id, business_id, aspect, mood, severity, evidence, owner_can_fix)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  const write = db.transaction(() => {
-    for (const a of analyses) {
-      upsertAnalysis.run(
-        a.review_id, businessId, a.overall, Math.round(a.score), a.language || 'en',
-        a.urgent ? 1 : 0, a.urgent_reason || null, a.needs_reply ? 1 : 0,
-        PROMPT_VERSION, a.model || 'ai'
-      );
-      clearAspects.run(a.review_id);
-      for (const aspect of a.aspects) {
-        insertAspect.run(
-          a.review_id, businessId, aspect.aspect, aspect.mood, aspect.severity,
-          aspect.evidence, aspect.owner_can_fix ? 1 : 0
-        );
-      }
+  for (const a of analyses) {
+    await pool.query(`
+      INSERT INTO review_analyses
+        (review_id, business_id, overall, score, language, urgent, urgent_reason, needs_reply, prompt_version, model)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      ON CONFLICT (review_id) DO UPDATE SET
+        overall = excluded.overall, score = excluded.score, language = excluded.language,
+        urgent = excluded.urgent, urgent_reason = excluded.urgent_reason,
+        needs_reply = excluded.needs_reply, prompt_version = excluded.prompt_version,
+        model = excluded.model, analyzed_at = datetime('now')
+    `, [
+      a.review_id, businessId, a.overall, Math.round(a.score), a.language || 'en',
+      a.urgent ? 1 : 0, a.urgent_reason || null, a.needs_reply ? 1 : 0,
+      PROMPT_VERSION, a.model || 'ai',
+    ]);
+    await pool.query('DELETE FROM review_aspects WHERE review_id = $1', [a.review_id]);
+    for (const aspect of a.aspects) {
+      await pool.query(`
+        INSERT INTO review_aspects (review_id, business_id, aspect, mood, severity, evidence, owner_can_fix)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `, [
+        a.review_id, businessId, aspect.aspect, aspect.mood, aspect.severity,
+        aspect.evidence, aspect.owner_can_fix ? 1 : 0,
+      ]);
     }
-  });
-  write();
+  }
 }
 
 async function processAnalysisJob(jobId, businessId, businessType, reviews) {
@@ -336,7 +329,7 @@ router.get('/businesses/:id/fixes/:fixId/impact', authenticate, async (req, res)
       return res.json({ status: 'not_started' });
     }
 
-    const daysSince = Math.floor((Date.now() - Date.parse(`${String(fix.done_at).replace(' ', 'T')}Z`)) / 86400000);
+    const daysSince = Math.floor((Date.now() - Date.parse(String(fix.done_at))) / 86400000);
     if (daysSince < 14) return res.json({ status: 'not_enough_time', daysSince });
 
     const { rows: after } = await pool.query(

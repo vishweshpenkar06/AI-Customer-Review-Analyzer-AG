@@ -53,3 +53,13 @@ One line per deviation from `docs/MASTERPLAN.md`, with the reason.
 - **Responsive:** verified at 360×800 and 1440×960 in light and dark; no horizontal overflow on Landing, Dashboard, Causes, Reviews, Settings, Upload.
 - **Developer HUD:** Reticle’s floating dock is dev-only and appears in development screenshots; it is not part of the app.
 - **Not done:** full Home/Reviews/Replies/Report screen rebuilds, i18n files, PWA, analytics.
+
+## Sprint 1 — foundations — 2026-11-17
+
+- **Postgres:** added a dual-mode pool. SQLite stays the zero-config default for local dev/tests; setting `DATABASE_URL` (Neon in production) switches to `pg` with numbered migrations in `backend/migrations/`. The three raw better-sqlite3 call sites were rewritten to portable `pool.query` so both dialects share one path. Verified: full backend suite (43 tests) passes on SQLite **and** on a real Postgres 16 container. Production cutover still needs the owner’s Neon connection string (secret, never committed).
+- **Validation:** Zod schemas for every mutation body plus a merge-over validate middleware; legacy routes keep their internal guards as defence in depth.
+- **Active business:** clients may send `X-Business-Id`; the server verifies membership and falls back to the first business. Settings gained a business switcher (shown when the user has more than one).
+- **Subscription tier:** no longer client-writable. The demo “Upgrade” button now registers interest via feedback copy instead of self-granting Pro.
+- **Account safety:** `GET /auth/export` (no password hash) and `DELETE /auth/account` (password-confirmed, FK cascades) added with tests.
+- **CI:** added a dedicated Postgres job running the backend suite against a service container.
+- **Email/analytics/errors:** still env-gated and deferred to Sprints 4–5; no paid service was introduced.

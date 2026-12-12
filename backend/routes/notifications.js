@@ -4,10 +4,20 @@ import { authenticate } from './auth.js';
 
 const router = Router();
 
-async function getBusinessId(userId) {
+// Active business: X-Business-Id header when the client selected one,
+// otherwise the user's first business (single-business MVP default).
+async function getBusinessId(req) {
+  const wanted = req.get('x-business-id');
+  if (wanted) {
+    const member = await pool.query(
+      'SELECT business_id FROM business_members WHERE user_id = $1 AND business_id = $2',
+      [req.userId, wanted]
+    );
+    return member.rows[0]?.business_id || null;
+  }
   const result = await pool.query(
     'SELECT business_id FROM business_members WHERE user_id = $1 ORDER BY created_at LIMIT 1',
-    [userId]
+    [req.userId]
   );
   return result.rows[0]?.business_id;
 }
@@ -18,7 +28,7 @@ async function getBusinessId(userId) {
 // List notifications for current business
 router.get('/', authenticate, async (req, res) => {
   try {
-    const businessId = await getBusinessId(req.userId);
+    const businessId = await getBusinessId(req);
     if (!businessId) return res.json({ notifications: [] });
     const { rows } = await pool.query(
       'SELECT * FROM notifications WHERE business_id = $1 ORDER BY created_at DESC LIMIT 50',
@@ -34,7 +44,7 @@ router.get('/', authenticate, async (req, res) => {
 // Unread count
 router.get('/unread', authenticate, async (req, res) => {
   try {
-    const businessId = await getBusinessId(req.userId);
+    const businessId = await getBusinessId(req);
     if (!businessId) return res.json({ count: 0 });
     const { rows } = await pool.query(
       'SELECT COUNT(*) as count FROM notifications WHERE business_id = $1 AND read = 0',
@@ -49,7 +59,7 @@ router.get('/unread', authenticate, async (req, res) => {
 // Mark one as read
 router.put('/:id/read', authenticate, async (req, res) => {
   try {
-    const businessId = await getBusinessId(req.userId);
+    const businessId = await getBusinessId(req);
     await pool.query('UPDATE notifications SET read = 1 WHERE id = $1 AND business_id = $2', [req.params.id, businessId]);
     res.json({ ok: true });
   } catch {
@@ -60,7 +70,7 @@ router.put('/:id/read', authenticate, async (req, res) => {
 // Mark all as read
 router.put('/read-all', authenticate, async (req, res) => {
   try {
-    const businessId = await getBusinessId(req.userId);
+    const businessId = await getBusinessId(req);
     await pool.query('UPDATE notifications SET read = 1 WHERE business_id = $1 AND read = 0', [businessId]);
     res.json({ ok: true });
   } catch {

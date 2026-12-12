@@ -1,14 +1,26 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
+import { validateBody } from '../middleware/validate.js';
+import { schemas } from '../schemas.js';
 import { authenticate } from './auth.js';
 
 const router = Router();
 
 // Get user's business ID
-async function getBusinessId(userId) {
+// Active business: X-Business-Id header when the client selected one,
+// otherwise the user's first business (single-business MVP default).
+async function getBusinessId(req) {
+  const wanted = req.get('x-business-id');
+  if (wanted) {
+    const member = await pool.query(
+      'SELECT business_id FROM business_members WHERE user_id = $1 AND business_id = $2',
+      [req.userId, wanted]
+    );
+    return member.rows[0]?.business_id || null;
+  }
   const result = await pool.query(
     'SELECT business_id FROM business_members WHERE user_id = $1 ORDER BY created_at LIMIT 1',
-    [userId]
+    [req.userId]
   );
   return result.rows[0]?.business_id;
 }
@@ -16,7 +28,7 @@ async function getBusinessId(userId) {
 // Get all reviews for user's business
 router.get('/', authenticate, async (req, res) => {
   try {
-    const businessId = await getBusinessId(req.userId);
+    const businessId = await getBusinessId(req);
     if (!businessId) return res.status(400).json({ error: 'No business found' });
 
     const result = await pool.query(
@@ -45,9 +57,9 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 // Add reviews (bulk)
-router.post('/', authenticate, async (req, res) => {
+router.post('/', authenticate, validateBody(schemas.reviewsPost), async (req, res) => {
   try {
-    const businessId = await getBusinessId(req.userId);
+    const businessId = await getBusinessId(req);
     if (!businessId) return res.status(400).json({ error: 'No business found' });
 
     const { reviews } = req.body;
@@ -109,7 +121,7 @@ router.post('/', authenticate, async (req, res) => {
 // Delete a review
 router.delete('/:id', authenticate, async (req, res) => {
   try {
-    const businessId = await getBusinessId(req.userId);
+    const businessId = await getBusinessId(req);
     if (!businessId) return res.status(400).json({ error: 'No business found' });
     await pool.query(
       'DELETE FROM reviews WHERE id = $1 AND business_id = $2',
@@ -124,7 +136,7 @@ router.delete('/:id', authenticate, async (req, res) => {
 // Delete all reviews for business
 router.delete('/', authenticate, async (req, res) => {
   try {
-    const businessId = await getBusinessId(req.userId);
+    const businessId = await getBusinessId(req);
     if (!businessId) return res.status(400).json({ error: 'No business found' });
     await pool.query('DELETE FROM reviews WHERE business_id = $1', [businessId]);
     await pool.query('DELETE FROM ai_analyses WHERE business_id = $1', [businessId]);

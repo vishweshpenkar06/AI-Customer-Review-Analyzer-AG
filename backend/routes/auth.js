@@ -2,6 +2,8 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool } from '../db.js';
+import { validateBody } from '../middleware/validate.js';
+import { schemas } from '../schemas.js';
 
 const router = Router();
 // ponytail: forgeable-token guard — in production a missing secret must fail loud, not fall back
@@ -45,7 +47,7 @@ function publicUser(row, businessId) {
 }
 
 // Signup
-router.post('/signup', async (req, res) => {
+router.post('/signup', validateBody(schemas.signup), async (req, res) => {
   try {
     const { email, password, businessName, industry, location } = req.body;
     
@@ -101,7 +103,7 @@ router.post('/signup', async (req, res) => {
 });
 
 // Login
-router.post('/login', async (req, res) => {
+router.post('/login', validateBody(schemas.login), async (req, res) => {
   try {
     const { email, password } = req.body;
     
@@ -174,7 +176,7 @@ router.get('/me', authenticate, async (req, res) => {
 });
 
 // Forgot password - send reset token
-router.post('/forgot-password', async (req, res) => {
+router.post('/forgot-password', validateBody(schemas.forgotPassword), async (req, res) => {
   try {
     const { email } = req.body;
     if (!email) return res.status(400).json({ error: 'Email is required' });
@@ -216,7 +218,7 @@ router.post('/forgot-password', async (req, res) => {
 });
 
 // Reset password with token
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', validateBody(schemas.resetPassword), async (req, res) => {
   try {
     const { token, newPassword } = req.body;
     if (!token || !newPassword) {
@@ -269,9 +271,10 @@ router.post('/reset-password', async (req, res) => {
 });
 
 // Update user
-router.put('/me', authenticate, async (req, res) => {
+router.put('/me', authenticate, validateBody(schemas.updateMe), async (req, res) => {
   try {
-    const { businessName, industry, location, onboardingComplete, subscriptionTier } = req.body;
+    // subscription_tier is deliberately not client-writable (demo self-upgrade removed).
+    const { businessName, industry, location, onboardingComplete } = req.body;
 
     const result = await pool.query(
       `UPDATE users
@@ -279,17 +282,92 @@ router.put('/me', authenticate, async (req, res) => {
            industry = COALESCE($2, industry),
            location = COALESCE($3, location),
            onboarding_complete = COALESCE($4, onboarding_complete),
-           subscription_tier = COALESCE($5, subscription_tier),
            updated_at = datetime('now')
-       WHERE id = $6
+       WHERE id = $5
        RETURNING id, email, business_name, industry, location, subscription_tier, onboarding_complete`,
-      [businessName, industry, location, onboardingComplete, subscriptionTier, req.userId]
+      [businessName, industry, location, onboardingComplete, req.userId]
     );
 
     const u = result.rows[0];
     res.json({ user: publicUser(u) });
   } catch {
     res.status(500).json({ error: 'Failed to update user' });
+  }
+});
+
+// Export everything tied to the account (never includes the password hash)
+router.get('/export', authenticate, async (req, res) => {
+  try {
+    const { rows: users } = await pool.query(
+      `SELECT id, email, business_name, industry, location, subscription_tier, onboarding_complete, created_at, updated_at
+       FROM users WHERE id = $1`,
+      [req.userId]
+    );
+    if (!users.length) return res.status(404).json({ error: 'User not found' });
+
+    const { rows: businesses } = await pool.query(
+      `SELECT b.* FROM businesses b
+       JOIN business_members bm ON bm.business_id = b.id
+       WHERE bm.user_id = $1 ORDER BY b.created_at`,
+      [req.userId]
+    );
+    const businessIds = businesses.map(b => b.id);
+    // Per-business queries keep this portable across SQLite and Postgres.
+    const scoped = async sql => {
+      const all = [];
+      for (const id of businessIds) {
+        const { rows } = await pool.query(sql, [id]);
+        all.push(...rows);
+      }
+      return all;
+    };
+
+    const [reviews, analyses, reviewAnalyses, reviewAspects, fixes] = businessIds.length
+      ? await Promise.all([
+          scoped('SELECT * FROM reviews WHERE business_id = $1 ORDER BY created_at'),
+          scoped('SELECT * FROM ai_analyses WHERE business_id = $1 ORDER BY created_at'),
+          scoped('SELECT * FROM review_analyses WHERE business_id = $1 ORDER BY analyzed_at'),
+          scoped('SELECT * FROM review_aspects WHERE business_id = $1 ORDER BY created_at'),
+          scoped('SELECT * FROM fixes WHERE business_id = $1 ORDER BY created_at'),
+        ])
+      : [[], [], [], [], []];
+
+    const { rows: feedback } = await pool.query(
+      'SELECT type, message, contact, created_at FROM feedback WHERE user_id = $1 ORDER BY created_at',
+      [req.userId]
+    );
+
+    res.json({
+      exportedAt: new Date().toISOString(),
+      user: users[0],
+      businesses,
+      reviews,
+      analyses,
+      reviewAnalyses,
+      reviewAspects,
+      fixes,
+      feedback,
+    });
+  } catch {
+    res.status(500).json({ error: 'Failed to export account data' });
+  }
+});
+
+// Delete the account and everything it owns (FK cascades remove business data)
+router.delete('/account', authenticate, validateBody(schemas.deleteAccount), async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.userId]);
+    if (!rows.length) return res.status(404).json({ error: 'User not found' });
+
+    const valid = await bcrypt.compare(req.body.password, rows[0].password_hash);
+    if (!valid) return res.status(401).json({ error: 'Incorrect password' });
+
+    await pool.query('DELETE FROM users WHERE id = $1', [req.userId]);
+    res.clearCookie('token', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' });
+    res.clearCookie('csrf', { httpOnly: false, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' });
+    res.json({ message: 'Account deleted' });
+  } catch {
+    res.status(500).json({ error: 'Failed to delete account' });
   }
 });
 

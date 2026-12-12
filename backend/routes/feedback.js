@@ -1,13 +1,15 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { authenticate } from './auth.js';
+import { validateBody } from '../middleware/validate.js';
+import { schemas } from '../schemas.js';
 
 const router = Router();
 
 const TYPES = new Set(['general', 'bug', 'idea', 'confusing']);
 
 // In-app feedback. Never log the message (it may contain personal data).
-router.post('/', authenticate, async (req, res) => {
+router.post('/', authenticate, validateBody(schemas.feedback), async (req, res) => {
   try {
     const message = String(req.body?.message || '').trim();
     if (!message) return res.status(400).json({ error: 'Feedback message is required' });
