@@ -132,6 +132,19 @@ describe('Cause engine flow', () => {
     assert.ok(causes.data.causes.some(c => c.aspect === 'noise'));
   });
 
+  it('reports usage and builds a digest preview', async () => {
+    const usage = await api('GET', `/api/businesses/${businessId}/usage`);
+    assert.equal(usage.status, 200);
+    assert.equal(usage.data.limits.reviewsAnalyzed, 150);
+    assert.equal(typeof usage.data.reviewsAnalyzed, 'number');
+
+    const preview = await api('POST', `/api/businesses/${businessId}/digest/preview`, {});
+    assert.equal(preview.status, 200);
+    assert.ok(preview.data.subject.includes('Your week at'));
+    assert.ok(preview.data.html.includes('Your week at'));
+    assert.ok(Array.isArray(preview.data.causes));
+  });
+
   it('persists reply drafts and tracks status', async () => {
     const reviews = await api('GET', '/api/reviews');
     const negative = reviews.data.reviews.find(r => r.starRating && r.starRating <= 2);

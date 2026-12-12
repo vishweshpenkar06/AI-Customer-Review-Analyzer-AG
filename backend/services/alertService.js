@@ -1,14 +1,5 @@
-import nodemailer from 'nodemailer';
 import { pool } from '../db.js';
-
-const transporter = process.env.SMTP_HOST
-  ? nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
-    })
-  : null;
+import { sendEmail, emailConfigured } from './mailer.js';
 
 // Check a new analysis against alert thresholds — called after each analysis is stored
 export async function checkAlert(businessId, analysis) {
@@ -61,9 +52,9 @@ export async function checkAlert(businessId, analysis) {
 
   // Send email
   const emailTo = cfg.email_to || biz[0].email;
-  if (transporter && emailTo) {
+  if (emailConfigured() && emailTo) {
     try {
-      await transporter.sendMail({
+      await sendEmail({
         from: process.env.SMTP_FROM || 'ReviewIQ <alerts@reviewiq.app>',
         to: emailTo,
         subject,

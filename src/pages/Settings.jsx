@@ -5,7 +5,7 @@ import { useTheme } from '../hooks/useTheme';
 import { getActiveProvider } from '../services/geminiService';
 import { FREE_MODELS } from '../services/huggingface';
 import { Modal } from '../components/UI/Modal';
-import { syncAPI, businessesAPI, briefingsAPI, alertsAPI, feedbackAPI, authAPI } from '../services/api';
+import { syncAPI, businessesAPI, briefingsAPI, alertsAPI, feedbackAPI, authAPI, causesAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
 const INDUSTRIES = ['Restaurant & Café', 'Hotel & Hospitality', 'Retail', 'E-commerce', 'Health & Beauty', 'Fitness & Gym', 'Healthcare & Clinic', 'Services', 'Other'];
@@ -32,6 +32,7 @@ export default function Settings() {
   const [feedbackType, setFeedbackType] = useState('general');
   const [sendingFeedback, setSendingFeedback] = useState(false);
   const [sampleBusy, setSampleBusy] = useState(false);
+  const [aiUsage, setAiUsage] = useState(null);
 
   // Sync state
   const [syncConfig, setSyncConfig] = useState(null);
@@ -98,6 +99,16 @@ export default function Settings() {
       .then(({ businesses }) => setMyBusinesses(businesses || []))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (tab !== 'Subscription') return;
+    (async () => {
+      try {
+        const bizId = await getBusinessId();
+        if (bizId) setAiUsage(await causesAPI.usage(bizId));
+      } catch { /* meter is best-effort */ }
+    })();
+  }, [tab]);
 
   const saveProfile = async () => {
     setSaving(true);
@@ -468,7 +479,7 @@ export default function Settings() {
                     toast.success('Briefing config saved.');
                   } catch (err) { toast.error(err.message || 'Failed to save'); }
                 }}>Save Briefing Config</button>
-                <button className="btn btn-outline" onClick={async () => {
+                <button className="btn btn-secondary" onClick={async () => {
                   try {
                     const { businesses } = await businessesAPI.list();
                     const bizId = businesses?.[0]?.id;
@@ -477,6 +488,16 @@ export default function Settings() {
                     toast.success('Briefing triggered.');
                   } catch (err) { toast.error(err.message || 'Trigger failed'); }
                 }}>Send Now</button>
+                <button className="btn btn-secondary" onClick={async () => {
+                  try {
+                    const bizId = await getBusinessId();
+                    if (!bizId) { toast.error('No business found.'); return; }
+                    const preview = await causesAPI.digestPreview(bizId);
+                    const blob = new Blob([preview.html], { type: 'text/html' });
+                    window.open(URL.createObjectURL(blob), '_blank');
+                    toast.success('Digest preview opened in a new tab.');
+                  } catch (err) { toast.error(err.message || 'Preview failed'); }
+                }}>Preview digest</button>
               </div>
             </div>
           )}
@@ -694,6 +715,27 @@ export default function Settings() {
                   }}/>
                 </div>
               </div>
+
+              {aiUsage && (
+                <div style={{ marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>AI analyses this month</span>
+                    <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+                      {aiUsage.reviewsAnalyzed} / {aiUsage.limits.reviewsAnalyzed}
+                    </span>
+                  </div>
+                  <div style={{ height: '8px', background: 'var(--bg-elevated)', borderRadius: '99px', overflow: 'hidden' }}>
+                    <div style={{
+                      height: '100%', borderRadius: '99px',
+                      width: `${Math.min(100, Math.round((aiUsage.reviewsAnalyzed / aiUsage.limits.reviewsAnalyzed) * 100))}%`,
+                      background: 'var(--gradient-accent)',
+                    }}/>
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '6px' }}>
+                    Reply drafts: {aiUsage.repliesDrafted} / {aiUsage.limits.repliesDrafted} this month
+                  </div>
+                </div>
+              )}
 
               <div style={{ padding: '20px', background: 'rgba(99,102,241,0.08)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-accent)', marginBottom: '16px' }}>
                 <h3 style={{ marginBottom: '8px', fontSize: '1.1rem' }}>✨ Upgrade to Pro — $19/month</h3>

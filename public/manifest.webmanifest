@@ -1,0 +1,13 @@
+{
+  "name": "ReviewIQ — Customer Review Analyzer",
+  "short_name": "ReviewIQ",
+  "description": "Find out why guests are unhappy and what to fix first.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f4ee",
+  "theme_color": "#0f766e",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

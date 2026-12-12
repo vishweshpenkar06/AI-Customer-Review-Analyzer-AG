@@ -128,7 +128,7 @@ Still stale / duplicated:
 | P4 Honest ingestion | Paste + CSV + manual + sample exist; CSV limited to `.csv` |
 | P5 Sample demo | Backend + Settings + Causes done; “sample without signup” missing |
 | P6 Repo junk | Done |
-| P7 Analytics / feedback | Feedback done; PostHog/Sentry pending |
+| P7 Analytics / feedback | Feedback done; PostHog/Sentry deferred (need owner keys) |
 | P8 Plain-language UI | Core surfaces rewritten (Causes/Reviews/Replies/Ask/Settings); some legacy chart copy remains |
 | P9 Strict AI JSON | Done for the Cause Engine (zod + evidence check); legacy AI routes pending |
 | P10 Rate limits / quotas | Analysis quota + rate limit + CSRF; reply quotas pending |
@@ -144,6 +144,7 @@ Still stale / duplicated:
 - [x] CSRF + feedback + sample data shipped (Phase 1 slice).
 - [x] Cause Engine shipped with tests and a no-key fallback (Phase 2).
 - [x] Design-system + mobile navigation pass (Phase 3 partial): tokens, shell, 360px screens, dark mode.
+- [x] AI golden fixtures, usage endpoint/meter, digest preview, shared mailer (Resend/SMTP), PWA manifest (Sprints 3–5).
 - [x] Lint, unit, integration and build green.
 
 Next: supply Neon `DATABASE_URL` for production cutover; then finish Phase 3 screens (Home, Reviews, Replies, Report), reply persistence/quotas, digest/alerts retention (Phase 4), and observability (Phase 5).

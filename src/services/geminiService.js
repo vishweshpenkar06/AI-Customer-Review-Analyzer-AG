@@ -103,13 +103,13 @@ export async function chatWithDatabase(query, reviews, chatHistory) {
     async () => {
       const { response } = await geminiAPI.chat({
         query,
-        reviews: reviews.slice(-30).map(r => ({ rawText: r.rawText || r })),
+        reviews: reviews.slice(-30).map(r => ({ id: r.id, rawText: r.rawText || r })),
         chatHistory: chatHistory.slice(-4)
       });
       return response;
     },
     () => {
-      const context = reviews.slice(-30).map(r => `Review: ${r.rawText || r}`).join('\n\n');
+      const context = reviews.slice(-30).map(r => `[#${r.id || '?'}] Review: ${r.rawText || r}`).join('\n\n');
       const history = chatHistory.slice(-4).map(m => `${m.role.toUpperCase()}: ${m.text}`).join('\n');
       return unifiedAI.chat('chat', [{
         role: 'user',

@@ -1,15 +1,6 @@
-import nodemailer from 'nodemailer';
 import { pool } from '../db.js';
 import { callGemini } from './geminiClient.js';
-
-const transporter = process.env.SMTP_HOST
-  ? nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
-    })
-  : null;
+import { sendEmail as sendMail } from './mailer.js';
 
 // ponytail: generate briefing text via backend Gemini proxy
 async function generateBriefingText(businessId) {
@@ -56,12 +47,7 @@ Recent: ${reviews.slice(0, 3).map(r => `"${r.raw_text}"`).join(' | ')}`,
 }
 
 async function sendEmail(to, subject, html) {
-  if (!transporter) {
-    console.log(JSON.stringify({ timestamp: new Date().toISOString(), level: 'info', message: 'Briefing email (no SMTP configured)', to, subject }));
-    return false;
-  }
-  await transporter.sendMail({ from: process.env.SMTP_FROM || 'ReviewIQ <briefings@reviewiq.app>', to, subject, html });
-  return true;
+  return sendMail({ to, subject, html, from: process.env.SMTP_FROM || 'ReviewIQ <briefings@reviewiq.app>' });
 }
 
 // Run briefings for all enabled businesses (or one, when scoped) — called by cron + manual trigger

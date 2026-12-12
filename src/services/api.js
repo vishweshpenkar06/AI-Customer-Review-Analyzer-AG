@@ -104,6 +104,8 @@ export const causesAPI = {
   generateFixes: (businessId, aspect) => apiFetch(`/businesses/${businessId}/causes/${aspect}/fixes`, { method: 'POST', body: '{}' }),
   setFixStatus: (businessId, fixId, status) => apiFetch(`/businesses/${businessId}/fixes/${fixId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   fixImpact: (businessId, fixId) => apiFetch(`/businesses/${businessId}/fixes/${fixId}/impact`),
+  usage: (businessId) => apiFetch(`/businesses/${businessId}/usage`),
+  digestPreview: (businessId) => apiFetch(`/businesses/${businessId}/digest/preview`, { method: 'POST', body: '{}' }),
 };
 
 // Persistent reply drafts

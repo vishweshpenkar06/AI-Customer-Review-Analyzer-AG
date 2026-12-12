@@ -79,3 +79,36 @@ describe('heuristic analyzer (no AI key)', () => {
     assert.equal(analysis.needs_reply, false);
   });
 });
+
+describe('golden heuristic fixtures', () => {
+  const GOLDEN = [
+    { text: 'The road-facing room was so loud we barely slept. Traffic continued past midnight.', rating: 1, aspect: 'noise', overall: 'unhappy' },
+    { text: 'No hot water in the evening. The shower was cold.', rating: 1, aspect: 'water_hot_water', overall: 'unhappy' },
+    { text: 'Cockroach in the bathroom. We checked out a day early.', rating: 1, aspect: 'cleanliness', overall: 'unhappy' },
+    { text: 'Wifi kept dropping and was unusable for a work call.', rating: 1, aspect: 'wifi', overall: 'unhappy' },
+    { text: 'Breakfast was cold and limited. Only toast and tea were left.', rating: 2, aspect: 'breakfast_food', overall: 'unhappy' },
+    { text: 'The receptionist was dismissive when we reported the broken shower.', rating: 1, aspect: 'staff_behavior', overall: 'unhappy' },
+    { text: 'No parking on site and the nearby lot was full.', rating: 2, aspect: 'parking', overall: 'unhappy' },
+    { text: 'Paid premium rates for a damp room. Poor value.', rating: 2, aspect: 'value_for_money', overall: 'unhappy' },
+    { text: 'Spotless room and the staff were friendly. The bed was comfortable.', rating: 5, aspect: null, overall: 'happy' },
+  ];
+
+  for (const [index, fixture] of GOLDEN.entries()) {
+    it(`golden ${index + 1}: ${fixture.aspect || 'positive'}`, () => {
+      const analysis = heuristicAnalyze(
+        { id: `golden-${index}`, raw_text: fixture.text, star_rating: fixture.rating },
+        'hotel'
+      );
+      assert.equal(analysis.overall, fixture.overall);
+      if (fixture.aspect) {
+        assert.ok(
+          analysis.aspects.some(a => a.aspect === fixture.aspect),
+          `expected ${fixture.aspect} in ${analysis.aspects.map(a => a.aspect).join(', ')}`
+        );
+      }
+      for (const aspect of analysis.aspects) {
+        assert.ok(fixture.text.includes(aspect.evidence), 'evidence must be verbatim');
+      }
+    });
+  }
+});

@@ -83,11 +83,12 @@ router.post('/chat', authenticate, validateBody(schemas.geminiChat), async (req,
   try {
     const { query, reviews, chatHistory } = req.body;
 
-    const contextData = (reviews || []).slice(-30).map(r => `Review: ${r.rawText || r}`).join('\n\n');
+    const contextData = (reviews || []).slice(-30).map(r => `[#${r.id || '?'}] Review: ${r.rawText || r.text || r}`).join('\n\n');
     const historyStr = (chatHistory || []).slice(-4).map(m => `${m.role.toUpperCase()}: ${m.text}`).join('\n');
 
     const prompt = `
-    You are the AI Oracle for ReviewIQ. Answer based ONLY on the provided reviews.
+    You are the AI assistant for ReviewIQ. Answer based ONLY on the provided reviews.
+    Cite the reviews you use like [#123]. If the reviews do not answer the question, say so plainly.
     Be insightful, analytical, and professional.
 
     Context Reviews:

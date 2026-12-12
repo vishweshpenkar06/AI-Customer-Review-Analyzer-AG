@@ -71,3 +71,15 @@ One line per deviation from `docs/MASTERPLAN.md`, with the reason.
 - **Reviews:** mood filter added (Happy/Mixed/Unhappy) alongside cause search.
 - **Ingestion:** sample CTA added to Upload; Settings remains the load/remove path.
 - **Navigation:** sidebar + bottom tabs now lead with Home/Causes/Reviews/Replies; Dashboard moved to “More”.
+
+## Sprints 3–5 — reliability, retention, polish — 2026-11-17
+
+- **AI eval:** golden heuristic fixtures (9 cases) lock expected aspects/evidence/overall; the deterministic analyzer is the no-key fallback, with Gemini/Groq when configured.
+- **Usage:** `GET /businesses/:id/usage` exposes monthly analysis/reply consumption; Settings shows an AI usage meter. Reply drafts are capped at 20/month on free.
+- **Ask:** chat context now carries review IDs and requires `[#id]` citations; frontend passes IDs through.
+- **Email:** single `mailer.js` — Resend (free tier) via fetch when `RESEND_API_KEY` is set, otherwise SMTP, otherwise log-only. Briefing and alert services now share it.
+- **Digest:** `POST /businesses/:id/digest/preview` builds subject + HTML from coded numbers (subject renders the business name; quotes are HTML-escaped). Settings Briefings can open the preview. One-page PDF already existed in Reports.
+- **PWA:** manifest + theme/apple meta added (SVG icon only; a 192/512 PNG set is a follow-up).
+- **Analytics/errors:** PostHog/Sentry intentionally not added — they need owner accounts/keys and DSN/project secrets not available in this environment; structured logs remain the baseline.
+- **Repo hygiene:** removed committed Playwright screenshots and gitignored `.playwright/`.
+- **Verification:** backend suite passes on SQLite and Postgres (54 tests); frontend tests and production build pass; Home/Replies visually checked at 360px and 1440px.
