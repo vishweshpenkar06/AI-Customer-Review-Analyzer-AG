@@ -1,8 +1,19 @@
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { authenticate } from './auth.js';
+import { loadSampleReviews, removeSampleReviews, sampleTypeForIndustry } from '../services/sampleData.js';
 
 const router = Router();
+
+async function requireAdmin(businessId, userId) {
+  const { rows } = await pool.query(
+    `SELECT bm.role, b.industry FROM business_members bm
+     JOIN businesses b ON b.id = bm.business_id
+     WHERE bm.business_id = $1 AND bm.user_id = $2`,
+    [businessId, userId]
+  );
+  return rows[0] || null;
+}
 
 // Get all businesses for current user
 router.get('/', authenticate, async (req, res) => {
@@ -247,6 +258,41 @@ router.delete('/:id/members/:userId', authenticate, async (req, res) => {
     res.json({ message: 'Member removed' });
   } catch {
     res.status(500).json({ error: 'Failed to remove member' });
+  }
+});
+
+// Load demo reviews + analyses so a new business sees value with no AI key
+router.post('/:id/sample', authenticate, async (req, res) => {
+  try {
+    const member = await requireAdmin(req.params.id, req.userId);
+    if (!member || !['owner', 'admin'].includes(member.role)) {
+      return res.status(403).json({ error: 'Only owners/admins can load sample data' });
+    }
+
+    const requested = req.body?.type;
+    const type = ['hotel', 'shop'].includes(requested)
+      ? requested
+      : sampleTypeForIndustry(member.industry);
+
+    const result = await loadSampleReviews(req.params.id, type);
+    res.json(result);
+  } catch (err) {
+    console.error('Load sample error:', err);
+    res.status(500).json({ error: 'Failed to load sample reviews' });
+  }
+});
+
+// Remove only demo reviews (real reviews are untouched)
+router.delete('/:id/sample', authenticate, async (req, res) => {
+  try {
+    const member = await requireAdmin(req.params.id, req.userId);
+    if (!member || !['owner', 'admin'].includes(member.role)) {
+      return res.status(403).json({ error: 'Only owners/admins can remove sample data' });
+    }
+    const deleted = await removeSampleReviews(req.params.id);
+    res.json({ deleted });
+  } catch {
+    res.status(500).json({ error: 'Failed to remove sample reviews' });
   }
 });
 

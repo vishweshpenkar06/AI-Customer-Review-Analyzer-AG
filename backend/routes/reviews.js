@@ -20,7 +20,7 @@ router.get('/', authenticate, async (req, res) => {
     if (!businessId) return res.status(400).json({ error: 'No business found' });
 
     const result = await pool.query(
-      `SELECT id, raw_text, source, author_name, star_rating, review_date, created_at
+      `SELECT id, raw_text, source, author_name, star_rating, review_date, created_at, is_sample
        FROM reviews WHERE business_id = $1
        ORDER BY created_at DESC`,
       [businessId]
@@ -34,7 +34,8 @@ router.get('/', authenticate, async (req, res) => {
       authorName: r.author_name,
       starRating: r.star_rating,
       reviewDate: r.review_date,
-      createdAt: r.created_at
+      createdAt: r.created_at,
+      isSample: !!r.is_sample
     }));
 
     res.json({ reviews });
@@ -109,6 +110,7 @@ router.post('/', authenticate, async (req, res) => {
 router.delete('/:id', authenticate, async (req, res) => {
   try {
     const businessId = await getBusinessId(req.userId);
+    if (!businessId) return res.status(400).json({ error: 'No business found' });
     await pool.query(
       'DELETE FROM reviews WHERE id = $1 AND business_id = $2',
       [req.params.id, businessId]
@@ -123,9 +125,13 @@ router.delete('/:id', authenticate, async (req, res) => {
 router.delete('/', authenticate, async (req, res) => {
   try {
     const businessId = await getBusinessId(req.userId);
+    if (!businessId) return res.status(400).json({ error: 'No business found' });
     await pool.query('DELETE FROM reviews WHERE business_id = $1', [businessId]);
     await pool.query('DELETE FROM ai_analyses WHERE business_id = $1', [businessId]);
     await pool.query('DELETE FROM responses WHERE business_id = $1', [businessId]);
+    // Derived data without a review FK — "delete all data" must not leave chat text behind.
+    await pool.query('DELETE FROM chat_history WHERE business_id = $1', [businessId]);
+    await pool.query('DELETE FROM notifications WHERE business_id = $1', [businessId]);
     res.json({ message: 'All data deleted' });
   } catch {
     res.status(500).json({ error: 'Failed to delete data' });

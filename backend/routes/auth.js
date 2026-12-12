@@ -29,6 +29,21 @@ export function authenticate(req, res, next) {
   }
 }
 
+// Single camelCase user shape for every auth response. Signup used to return raw
+// snake_case columns, so businessName was undefined until the next page refresh.
+function publicUser(row, businessId) {
+  return {
+    id: row.id,
+    email: row.email,
+    businessName: row.business_name,
+    industry: row.industry,
+    location: row.location,
+    subscriptionTier: row.subscription_tier || 'free',
+    onboardingComplete: row.onboarding_complete,
+    ...(businessId ? { business_id: businessId } : {}),
+  };
+}
+
 // Signup
 router.post('/signup', async (req, res) => {
   try {
@@ -36,6 +51,9 @@ router.post('/signup', async (req, res) => {
     
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
+    }
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
 
     // Check if user exists
@@ -51,7 +69,8 @@ router.post('/signup', async (req, res) => {
     const result = await pool.query(
       `INSERT INTO users (email, password_hash, business_name, industry, location)
        VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, email, business_name, industry, location, created_at`,
+       RETURNING id, email, business_name, industry, location,
+                 subscription_tier, onboarding_complete, created_at`,
       [email, passwordHash, businessName || 'My Business', industry || 'Other', location || '']
     );
 
@@ -73,8 +92,8 @@ router.post('/signup', async (req, res) => {
     );
 
     const token = generateToken(user);
-    res.cookie('token', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production' });
-    res.json({ user: { ...user, business_id: bizResult.rows[0].id }, token });
+    res.cookie('token', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' });
+    res.json({ user: publicUser(user, bizResult.rows[0].id), token });
   } catch (err) {
     console.error('Signup error:', err);
     res.status(500).json({ error: 'Signup failed' });
@@ -114,20 +133,8 @@ router.post('/login', async (req, res) => {
     );
 
     const token = generateToken(user);
-    res.cookie('token', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production' });
-    res.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        businessName: user.business_name,
-        industry: user.industry,
-        location: user.location,
-        onboardingComplete: user.onboarding_complete,
-        subscriptionTier: user.subscription_tier || 'free',
-        business_id: bizResult.rows[0]?.id
-      },
-      token
-    });
+    res.cookie('token', token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' });
+    res.json({ user: publicUser(user, bizResult.rows[0]?.id), token });
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Login failed' });
@@ -136,7 +143,7 @@ router.post('/login', async (req, res) => {
 
 // Logout
 router.post('/logout', (req, res) => {
-  res.clearCookie('token');
+  res.clearCookie('token', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' });
   res.json({ message: 'Logged out' });
 });
 
@@ -160,19 +167,7 @@ router.get('/me', authenticate, async (req, res) => {
 
     // Same camelCase shape as login — /me used to return snake_case and wiped
     // user.businessName on every page refresh
-    const u = result.rows[0];
-    res.json({
-      user: {
-        id: u.id,
-        email: u.email,
-        businessName: u.business_name,
-        industry: u.industry,
-        location: u.location,
-        subscriptionTier: u.subscription_tier || 'free',
-        onboardingComplete: u.onboarding_complete,
-        business_id: u.business_id
-      }
-    });
+    res.json({ user: publicUser(result.rows[0], result.rows[0].business_id) });
   } catch {
     res.status(500).json({ error: 'Failed to get user' });
   }
@@ -226,6 +221,9 @@ router.post('/reset-password', async (req, res) => {
     const { token, newPassword } = req.body;
     if (!token || !newPassword) {
       return res.status(400).json({ error: 'Token and new password are required' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
 
     // Verify token
@@ -289,17 +287,7 @@ router.put('/me', authenticate, async (req, res) => {
     );
 
     const u = result.rows[0];
-    res.json({
-      user: {
-        id: u.id,
-        email: u.email,
-        businessName: u.business_name,
-        industry: u.industry,
-        location: u.location,
-        subscriptionTier: u.subscription_tier || 'free',
-        onboardingComplete: u.onboarding_complete
-      }
-    });
+    res.json({ user: publicUser(u) });
   } catch {
     res.status(500).json({ error: 'Failed to update user' });
   }

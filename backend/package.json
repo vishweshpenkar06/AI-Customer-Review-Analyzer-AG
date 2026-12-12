@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "nodemon server.js",
     "start": "node server.js",
-    "test:integration": "node test/integration.test.js"
+    "test:integration": "node --test test/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

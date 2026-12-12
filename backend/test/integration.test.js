@@ -10,21 +10,29 @@ import { app } from '../server.js';
 let server;
 let baseUrl;
 let cookie = '';
+let csrf = '';
 
 function api(method, path, body) {
   const headers = { 'Content-Type': 'application/json' };
-  if (cookie) headers['Cookie'] = cookie;
+  const cookies = [cookie, csrf ? `csrf=${csrf}` : ''].filter(Boolean).join('; ');
+  if (cookies) headers['Cookie'] = cookies;
+  if (csrf) headers['X-CSRF-Token'] = csrf;
   return fetch(`${baseUrl}${path}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
     redirect: 'manual',
   }).then(async res => {
-    // Capture set-cookie
-    const setCookie = res.headers.get('set-cookie');
-    if (setCookie) {
-      const match = setCookie.match(/token=([^;]+)/);
-      if (match) cookie = `token=${match[1]}`;
+    const setCookies = res.headers.getSetCookie?.()
+      || [res.headers.get('set-cookie')].filter(Boolean);
+    for (const raw of setCookies) {
+      const pair = raw.split(';')[0];
+      const eq = pair.indexOf('=');
+      if (eq === -1) continue;
+      const name = pair.slice(0, eq);
+      const value = pair.slice(eq + 1);
+      if (name === 'token') cookie = `token=${value}`;
+      if (name === 'csrf') csrf = value;
     }
     const data = await res.json().catch(() => ({}));
     return { status: res.status, data };

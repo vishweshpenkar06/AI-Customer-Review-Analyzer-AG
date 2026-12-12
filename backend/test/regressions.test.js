@@ -2,6 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { app } from '../server.js';
+import { pool } from '../db.js';
 
 // Regression tests for fixed bugs:
 // - config upserts re-referencing $n (placeholder conversion 500)
@@ -13,20 +14,29 @@ import { app } from '../server.js';
 let server;
 let baseUrl;
 let cookie = '';
+let csrf = '';
 
 function api(method, path, body) {
   const headers = { 'Content-Type': 'application/json' };
-  if (cookie) headers['Cookie'] = cookie;
+  const cookies = [cookie, csrf ? `csrf=${csrf}` : ''].filter(Boolean).join('; ');
+  if (cookies) headers['Cookie'] = cookies;
+  if (csrf) headers['X-CSRF-Token'] = csrf;
   return fetch(`${baseUrl}${path}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
     redirect: 'manual',
   }).then(async res => {
-    const setCookie = res.headers.get('set-cookie');
-    if (setCookie) {
-      const match = setCookie.match(/token=([^;]+)/);
-      if (match) cookie = `token=${match[1]}`;
+    const setCookies = res.headers.getSetCookie?.()
+      || [res.headers.get('set-cookie')].filter(Boolean);
+    for (const raw of setCookies) {
+      const pair = raw.split(';')[0];
+      const eq = pair.indexOf('=');
+      if (eq === -1) continue;
+      const name = pair.slice(0, eq);
+      const value = pair.slice(eq + 1);
+      if (name === 'token') cookie = `token=${value}`;
+      if (name === 'csrf') csrf = value;
     }
     const data = await res.json().catch(() => ({}));
     return { status: res.status, data };
@@ -142,5 +152,120 @@ describe('fixed-bug regressions', () => {
     const { data } = await api('GET', '/api/auth/me');
     assert.equal(data.user.subscriptionTier, 'free');
     assert.ok(data.user.businessName === 'Biz A', 'businessName must be camelCase');
+  });
+
+  it('signup rejects passwords shorter than 8 characters', async () => {
+    const { status, data } = await api('POST', '/api/auth/signup', {
+      email: 'short@test.com', password: 'short',
+    });
+    assert.equal(status, 400);
+    assert.match(data.error, /8 characters/);
+  });
+
+  it('signup returns the same camelCase user shape as login', async () => {
+    const savedCookie = cookie;
+    const { status, data } = await api('POST', '/api/auth/signup', {
+      email: 'shape@test.com', password: 'TestPass123!', businessName: 'Shape Biz',
+    });
+    cookie = savedCookie;
+    assert.equal(status, 200);
+    assert.equal(data.user.businessName, 'Shape Biz');
+    assert.ok(data.user.business_id, 'business_id must be present');
+    assert.equal(data.user.business_name, undefined, 'snake_case must not leak');
+  });
+
+  it('a genuine sentiment score of 0 is preserved, not rounded up to 50', async () => {
+    const { status, data } = await api('POST', '/api/analyses', {
+      reviewId, sentimentScore: 0, sentimentLabel: 'negative',
+    });
+    assert.equal(status, 200);
+    assert.equal(data.analysis.sentimentScore, 0);
+    assert.equal(data.analysis.sentimentLabel, 'negative');
+  });
+
+  it('PUT /auth/me accepts boolean onboardingComplete (SQLite cannot bind booleans)', async () => {
+    const { status, data } = await api('PUT', '/api/auth/me', { onboardingComplete: true });
+    assert.equal(status, 200);
+    assert.equal(data.user.onboardingComplete, 1);
+  });
+
+  it('alert config keeps the stored webhook when a later save omits it', async () => {
+    const url = 'https://hooks.slack.com/services/T000/B000/X1234567';
+    await api('POST', '/api/alerts/config', {
+      businessId, enabled: true, thresholdScore: 20, webhookUrl: url,
+    });
+    // Settings GET masks the URL, so the form resubmits without it
+    await api('POST', '/api/alerts/config', {
+      businessId, enabled: true, thresholdScore: 25,
+    });
+    const { data } = await api('GET', '/api/alerts/config');
+    assert.equal(data.config.webhook_url, `••••${url.slice(-8)}`);
+    assert.equal(data.config.threshold_score, 25);
+  });
+
+  it('sample data loads once, seeds analyses, and is removable', async () => {
+    const first = await api('POST', `/api/businesses/${businessId}/sample`, {});
+    assert.equal(first.status, 200);
+    assert.ok(first.data.added > 10, 'should insert a meaningful sample set');
+
+    const second = await api('POST', `/api/businesses/${businessId}/sample`, {});
+    assert.equal(second.data.added, 0, 'loading twice must not duplicate');
+
+    const reviews = await api('GET', '/api/reviews');
+    assert.ok(reviews.data.reviews.some(r => r.isSample), 'sample reviews are flagged');
+
+    const analyses = await api('GET', '/api/analyses');
+    assert.ok(analyses.data.analyses.length >= first.data.added, 'sample analyses must exist');
+
+    const removed = await api('DELETE', `/api/businesses/${businessId}/sample`);
+    assert.equal(removed.status, 200);
+    assert.equal(removed.data.deleted, first.data.added);
+    const after = await api('GET', '/api/reviews');
+    assert.ok(after.data.reviews.every(r => !r.isSample), 'all sample rows removed');
+  });
+
+  it('feedback requires a message and is stored', async () => {
+    const empty = await api('POST', '/api/feedback', { message: '   ' });
+    assert.equal(empty.status, 400);
+
+    const ok = await api('POST', '/api/feedback', {
+      type: 'idea', message: 'Please add a weekly WhatsApp digest',
+    });
+    assert.equal(ok.status, 200);
+
+    const { rows } = await pool.query(
+      'SELECT type, message FROM feedback WHERE business_id = $1 ORDER BY created_at DESC LIMIT 1',
+      [businessId]
+    );
+    assert.equal(rows[0].type, 'idea');
+    assert.equal(rows[0].message, 'Please add a weekly WhatsApp digest');
+  });
+
+  it('state-changing requests without the CSRF header are rejected', async () => {
+    const res = await fetch(`${baseUrl}/api/businesses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: JSON.stringify({ name: 'No CSRF token' }),
+    });
+    assert.equal(res.status, 403);
+  });
+
+  it('DELETE /reviews clears derived chat and notification data', async () => {
+    await pool.query(
+      'INSERT INTO chat_history (business_id, role, text) VALUES ($1, $2, $3)',
+      [businessId, 'user', 'private question']
+    );
+    await pool.query(
+      'INSERT INTO notifications (business_id, type, title) VALUES ($1, $2, $3)',
+      [businessId, 'alert', 'private alert']
+    );
+
+    const { status } = await api('DELETE', '/api/reviews');
+    assert.equal(status, 200);
+
+    const chat = await pool.query('SELECT COUNT(*) AS c FROM chat_history WHERE business_id = $1', [businessId]);
+    const notifs = await pool.query('SELECT COUNT(*) AS c FROM notifications WHERE business_id = $1', [businessId]);
+    assert.equal(chat.rows[0].c, 0);
+    assert.equal(notifs.rows[0].c, 0);
   });
 });

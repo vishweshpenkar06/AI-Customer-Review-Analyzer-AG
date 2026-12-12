@@ -21,7 +21,6 @@ function getDb() {
 let _initialized = false;
 function ensureTables() {
   if (_initialized) return;
-  _initialized = true;
   const db = getDb();
 
   db.exec(`
@@ -66,6 +65,7 @@ function ensureTables() {
       star_rating INTEGER CHECK (star_rating >= 1 AND star_rating <= 5),
       review_date TEXT DEFAULT (date('now')),
       external_id TEXT,
+      is_sample INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now')),
       UNIQUE(business_id, source, external_id)
     );
@@ -166,7 +166,85 @@ function ensureTables() {
       read INTEGER DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS feedback (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      business_id TEXT REFERENCES businesses(id) ON DELETE CASCADE,
+      type TEXT DEFAULT 'general',
+      message TEXT NOT NULL,
+      contact TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS review_analyses (
+      review_id TEXT PRIMARY KEY REFERENCES reviews(id) ON DELETE CASCADE,
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      overall TEXT CHECK (overall IN ('happy', 'mixed', 'unhappy')),
+      score INTEGER DEFAULT 50,
+      language TEXT DEFAULT 'en',
+      urgent INTEGER DEFAULT 0,
+      urgent_reason TEXT,
+      needs_reply INTEGER DEFAULT 0,
+      prompt_version INTEGER DEFAULT 1,
+      model TEXT,
+      analyzed_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS review_aspects (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      review_id TEXT NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      aspect TEXT NOT NULL,
+      mood TEXT CHECK (mood IN ('positive', 'negative', 'neutral')),
+      severity INTEGER CHECK (severity >= 1 AND severity <= 3),
+      evidence TEXT NOT NULL,
+      owner_can_fix INTEGER DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_jobs (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL DEFAULT 'analyze',
+      status TEXT NOT NULL DEFAULT 'queued',
+      total INTEGER DEFAULT 0,
+      done INTEGER DEFAULT 0,
+      error TEXT,
+      created_at TEXT DEFAULT (datetime('now')),
+      finished_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS fixes (
+      id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      aspect TEXT NOT NULL,
+      title TEXT NOT NULL,
+      detail TEXT,
+      effort TEXT DEFAULT 'medium',
+      cost TEXT DEFAULT 'low',
+      impact TEXT DEFAULT 'medium',
+      status TEXT DEFAULT 'planned' CHECK (status IN ('planned', 'doing', 'done')),
+      baseline_mentions INTEGER,
+      created_at TEXT DEFAULT (datetime('now')),
+      started_at TEXT,
+      done_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS usage (
+      business_id TEXT NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+      month TEXT NOT NULL,
+      reviews_analyzed INTEGER DEFAULT 0,
+      replies_drafted INTEGER DEFAULT 0,
+      PRIMARY KEY (business_id, month)
+    );
   `);
+
+  // Lightweight migration for existing SQLite files.
+  const reviewColumns = db.prepare('PRAGMA table_info(reviews)').all();
+  if (!reviewColumns.some(c => c.name === 'is_sample')) {
+    db.exec('ALTER TABLE reviews ADD COLUMN is_sample INTEGER DEFAULT 0');
+  }
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_reviews_business ON reviews(business_id);
@@ -179,7 +257,16 @@ function ensureTables() {
     CREATE INDEX IF NOT EXISTS idx_business_members_business ON business_members(business_id);
     CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
     CREATE INDEX IF NOT EXISTS idx_notifications_business ON notifications(business_id, read, created_at);
+    CREATE INDEX IF NOT EXISTS idx_feedback_created ON feedback(created_at);
+    CREATE INDEX IF NOT EXISTS idx_review_analyses_business ON review_analyses(business_id);
+    CREATE INDEX IF NOT EXISTS idx_review_aspects_aspect ON review_aspects(business_id, aspect);
+    CREATE INDEX IF NOT EXISTS idx_review_aspects_review ON review_aspects(review_id);
+    CREATE INDEX IF NOT EXISTS idx_ai_jobs_business ON ai_jobs(business_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_fixes_business ON fixes(business_id, aspect, status);
   `);
+
+  // Set only after success — a failed schema run must be retried on the next query.
+  _initialized = true;
 }
 
 // Wrapper to match pg pool interface — lazily initializes DB + tables on first query
@@ -193,7 +280,11 @@ export const pool = {
     // ($n used twice in upserts/INSERT..SELECT) correct — plain ? conversion broke them.
     const used = new Set([...sql.matchAll(/\$(\d+)/g)].map(m => m[1]));
     const bind = {};
-    params.forEach((v, i) => { if (used.has(String(i + 1))) bind[String(i + 1)] = v; });
+    params.forEach((v, i) => {
+      if (!used.has(String(i + 1))) return;
+      // better-sqlite3 cannot bind booleans; SQLite stores them as 0/1
+      bind[String(i + 1)] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
+    });
 
     // Check if it's a SELECT query or has RETURNING (need to get rows back)
     const upperSql = sql.trim().toUpperCase();

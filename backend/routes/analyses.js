@@ -18,7 +18,11 @@ async function getBusinessId(userId) {
 // so normalize at this boundary or one off-label response kills the whole insert
 function normalizeAnalysis(a = {}) {
   const label = String(a.sentimentLabel || 'neutral').trim().toLowerCase();
-  const score = Math.max(0, Math.min(100, Math.round(Number(a.sentimentScore) || 50)));
+  const parsedScore = Number(a.sentimentScore);
+  // A genuine 0 (furious) must survive; `Number(x) || 50` used to turn it into 50.
+  const score = Number.isFinite(parsedScore)
+    ? Math.max(0, Math.min(100, Math.round(parsedScore)))
+    : 50;
   return {
     sentimentLabel: ['positive', 'neutral', 'negative'].includes(label) ? label : 'neutral',
     sentimentScore: score,

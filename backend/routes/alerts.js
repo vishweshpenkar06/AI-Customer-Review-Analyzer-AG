@@ -43,7 +43,9 @@ router.post('/config', authenticate, async (req, res) => {
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT(business_id) DO UPDATE SET
          enabled = excluded.enabled, threshold_score = excluded.threshold_score,
-         webhook_url = excluded.webhook_url, email_to = excluded.email_to,
+         -- GET masks the URL, so the edit form submits nothing; keep the stored one
+         webhook_url = COALESCE(excluded.webhook_url, alert_config.webhook_url),
+         email_to = excluded.email_to,
          updated_at = datetime('now')`,
       [businessId, enabled ? 1 : 0, thresholdScore ?? 30, webhookUrl || null, emailTo || null]
     );

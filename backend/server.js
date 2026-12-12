@@ -8,6 +8,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { pool } from './db.js';
 import { logger, errorLogger } from './middleware/logger.js';
+import { issueCsrf, requireCsrf } from './middleware/csrf.js';
 import authRoutes from './routes/auth.js';
 import reviewRoutes from './routes/reviews.js';
 import analysisRoutes from './routes/analyses.js';
@@ -18,11 +19,14 @@ import huggingfaceRoutes from './routes/huggingface.js';
 import briefingRoutes from './routes/briefings.js';
 import alertRoutes from './routes/alerts.js';
 import notificationRoutes from './routes/notifications.js';
+import feedbackRoutes from './routes/feedback.js';
+import causeRoutes from './routes/causes.js';
 import { syncAll } from './services/reviewSync.js';
 import { runBriefings } from './services/briefingService.js';
 
 const app = express();
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const IS_MAIN = process.argv[1]?.endsWith('server.js');
 
 // Behind a reverse proxy req.ip would be the proxy's IP — every client would share
 // one rate-limit bucket and the whole site locks out after 100 requests
@@ -39,6 +43,11 @@ app.use(express.json({ limit: '10mb' }));
 
 // Request logging
 app.use(logger);
+
+// CSRF: readable cookie + required header on state-changing API requests.
+// SameSite=Lax stays as the second line of defence.
+app.use('/api', issueCsrf);
+app.use('/api', requireCsrf);
 
 // General rate limiting: 300 requests per 15 minutes
 // (a dashboard load fires ~8 API calls; 100 locked out normal navigation)
@@ -84,6 +93,16 @@ const syncLimiter = rateLimit({
 });
 app.use('/api/sync/trigger', syncLimiter);
 
+// AI analysis jobs are metered and expensive
+const analyzeLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Analysis limit reached. Please try again later.' },
+});
+app.use('/api/businesses/:id/analyze', analyzeLimiter);
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/reviews', reviewRoutes);
@@ -93,12 +112,16 @@ app.use('/api/businesses', businessRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/huggingface', huggingfaceRoutes);
 app.use('/api/briefings', briefingRoutes);
-  app.use('/api/alerts', alertRoutes);
-  app.use('/api/notifications', notificationRoutes);
+app.use('/api/alerts', alertRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/feedback', feedbackRoutes);
+
+// Cause engine: /businesses/:id/analyze, /jobs/:id, /businesses/:id/causes..., /home
+app.use('/api', causeRoutes);
 
 // ponytail: simple setInterval cron — swap for node-cron if you need cron expressions
 // Only run crons when this file is the entry point (not imported by tests)
-if (process.argv[1]?.endsWith('server.js')) {
+if (IS_MAIN) {
   const SYNC_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
   setInterval(async () => {
   try {
@@ -170,8 +193,8 @@ if (existsSync(DIST)) {
 // Error logging middleware
 app.use(errorLogger);
 
-// Error handling middleware
-app.use((err, req, res) => {
+// Error handling middleware — must take 4 args or Express treats it as normal middleware
+app.use((err, req, res, _next) => {
   const statusCode = err.statusCode || 500;
   res.status(statusCode).json({
     error: process.env.NODE_ENV === 'production'
@@ -219,6 +242,6 @@ async function start() {
 export { app };
 
 // ponytail: only start listening when run directly (not imported by tests)
-if (process.argv[1]?.endsWith('server.js')) {
+if (IS_MAIN) {
   start();
 }
